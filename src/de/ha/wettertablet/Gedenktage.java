@@ -414,13 +414,6 @@ final class Gedenktage {
         if (m == Calendar.AUGUST && ersteWoche && wd == Calendar.THURSDAY) return "IPA-Tag";
         if (m == Calendar.AUGUST && ersteWoche && wd == Calendar.FRIDAY) return "Internationaler Tag des Bieres";
         if (m == Calendar.NOVEMBER && ersteWoche && wd == Calendar.THURSDAY) return "Internationaler Stout-Tag";
-        // Oktoberfest: Anstich am Samstag 15 Tage vor dem ersten Oktober-Sonntag
-        Calendar so = (Calendar) c.clone();
-        so.set(Calendar.MONTH, Calendar.OCTOBER);
-        so.set(Calendar.DAY_OF_MONTH, 1);
-        while (so.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) so.add(Calendar.DAY_OF_MONTH, 1);
-        so.add(Calendar.DAY_OF_MONTH, -15);
-        if (m == so.get(Calendar.MONTH) && d == so.get(Calendar.DAY_OF_MONTH)) return "O’zapft is! Oktoberfest-Anstich";
         return null;
     }
 }
