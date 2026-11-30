@@ -13,8 +13,10 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 
 - Auf gute Lesbarkeit für ältere Menschen ausgelegt: wenige große Werte; Uhr, Datum und
   Sonnenzeiten nur klein in einer schmalen Seitenspalte
-- Luftdruck als größte Kachel, mit farbigem Tendenzpfeil (steigt / fällt / gleichbleibend
-  über 3 Stunden)
+- Luftdruck als größte Kachel, darunter die Tendenz der letzten 3 Stunden in Klartext statt
+  Zahlen: „stabil · ruhiges Wetter bleibt“, „steigt · Wetter wird freundlicher“,
+  „fällt · Wetter wird schlechter“, „fällt stark · Regen und Wind möglich“ (ab −3 hPa),
+  „fällt sehr stark · Sturm möglich“ (ab −6 hPa); Pfeil grün/rot
 - Temperatur mit gefühlter Temperatur (Windchill), Taupunkt und Tageshöchst-/-tiefstwert
   (aus dem HA-Verlauf seit Mitternacht, alle 10 min)
 - Wind (Geschwindigkeit, Böen, stärkste Böe heute, Richtungspfeil, Beaufort), Regen (heute/Monat, Kachel

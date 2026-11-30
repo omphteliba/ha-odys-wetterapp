@@ -517,7 +517,7 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         double p = num(PRESS), pt = num(PRESS_TREND);
         pressVal.setText(big(f0(p), "hPa", vc));
-        String delta = Double.isNaN(pt) ? "" : (pt > 0 ? "+" : "") + f1(pt) + " hPa in 3 Std.";
+        // Klartext statt Zahlen: was die Änderung der letzten 3 Stunden fürs Wetter bedeutet
         if (Double.isNaN(p)) {
             pressArrow.setText("");
             pressSub.setText("");
@@ -526,25 +526,30 @@ public class MainActivity extends Activity implements SensorEventListener {
             pressSub.setTextColor(sc);
             pressSub.setText("Tendenz wird ermittelt");
         } else if (grey) {
+            // veraltete Werte: keine Wetter-Aussage, nur was zuletzt war
             pressArrow.setText(pt >= 1.0 ? "↗" : pt <= -1.0 ? "↘" : "→");
             pressArrow.setTextColor(TXT3);
             pressSub.setTextColor(TXT3);
-            pressSub.setText((pt >= 1.0 ? "stieg" : pt <= -1.0 ? "fiel" : "gleichbleibend") + " · " + delta);
+            pressSub.setText(pt >= 1.0 ? "stieg zuletzt" : pt <= -1.0 ? "fiel zuletzt" : "war zuletzt stabil");
         } else if (pt >= 1.0) {
             pressArrow.setText("↗");
             pressArrow.setTextColor(GREEN);
             pressSub.setTextColor(GREEN);
-            pressSub.setText("steigt · " + delta);
+            pressSub.setText(pt >= 3.0 ? "steigt stark · Wetter bessert sich" : "steigt · Wetter wird freundlicher");
         } else if (pt <= -1.0) {
             pressArrow.setText("↘");
             pressArrow.setTextColor(RED);
             pressSub.setTextColor(RED);
-            pressSub.setText("fällt · " + delta);
+            pressSub.setText(pt <= -6.0 ? "fällt sehr stark · Sturm möglich"
+                    : pt <= -3.0 ? "fällt stark · Regen und Wind möglich"
+                    : "fällt · Wetter wird schlechter");
         } else {
             pressArrow.setText("→");
             pressArrow.setTextColor(TXT3);
             pressSub.setTextColor(TXT2);
-            pressSub.setText("gleichbleibend · " + delta);
+            pressSub.setText(p >= 1020 ? "stabil · ruhiges Wetter bleibt"
+                    : p <= 1000 ? "stabil · bleibt unbeständig"
+                    : "stabil · Wetter bleibt, wie es ist");
         }
 
         String gd = Gedenktage.heute();
