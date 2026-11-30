@@ -34,6 +34,18 @@ final class Config {
         prefs(c).edit().putString("url", url.trim()).putString("token", token.trim()).apply();
     }
 
+    /**
+     * Bluetooth-Proxy für HA/Bermuda – standardmäßig aus: Beim Odys Sense 7 teilen sich WLAN und
+     * Bluetooth einen Funkchip, beim Scannen bricht das WLAN nach 10–40 s ab.
+     */
+    static boolean btProxy(Context c) {
+        return prefs(c).getBoolean("bt_proxy", false);
+    }
+
+    static void setBtProxy(Context c, boolean on) {
+        prefs(c).edit().putBoolean("bt_proxy", on).commit();
+    }
+
     /** Liest /sdcard/Download/ha_token.txt, speichert das Token und löscht die Datei. */
     static boolean importTokenFile(Context c) {
         File f = new File(Environment.getExternalStorageDirectory(), TOKEN_FILE);

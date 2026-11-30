@@ -36,6 +36,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   passivem Bluetooth-Proxy aus (Native API, Port 6053, unverschlüsselt) und leitet alle
   empfangenen BLE-Werbepakete roh an HA weiter. Einbinden in HA: Integration „ESPHome“ →
   Host = IP des Tablets, Port 6053. Gescannt wird nur, solange HA verbunden ist.
+  **Standardmäßig aus** – einschalten in den Einstellungen („Bluetooth-Proxy einschalten“,
+  die App startet dabei neu; beim Ausschalten wird auch Bluetooth abgeschaltet).
   *Hinweis:* Beim Odys Sense 7 teilen sich WLAN (2,4 GHz) und Bluetooth einen Funkchip.
   Schon nach 10–40 s Scan verliert es die WLAN-Verbindung (`reason=4`, bei zwei
   Access Points oft nur als Wechsel für 0,3 s sichtbar). Der Proxy scannt deshalb in der

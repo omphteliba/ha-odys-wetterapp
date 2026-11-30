@@ -148,7 +148,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         reporter = new HaReporter(this);
         loadCache();
         // Bluetooth-Proxy für HA/Bermuda (pausiert sich selbst, wenn das WLAN leidet)
-        BtProxy.get(this).start();
+        if (Config.btProxy(this)) BtProxy.get(this).start();
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
         setContentView(buildUi());
     }
@@ -275,7 +275,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 reporter.report(lux);
             }
         }
-        BtProxy.get(this).reportNetwork(ok);
+        if (Config.btProxy(this)) BtProxy.get(this).reportNetwork(ok);
         final boolean fOk = ok;
         ui.post(() -> {
             render();

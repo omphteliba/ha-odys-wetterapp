@@ -1,9 +1,13 @@
 package de.ha.wettertablet;
 
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.widget.Button;
@@ -90,9 +94,35 @@ public class SettingsActivity extends Activity {
         row2.addView(button("Bluetooth testen (stört WLAN)", () ->
                 startActivity(new Intent(this, BleTestActivity.class))));
 
+        TextView proxyInfo = new TextView(this);
+        proxyInfo.setText("Bluetooth-Proxy für Home Assistant / Bermuda: "
+                + (Config.btProxy(this) ? "AN" : "AUS")
+                + ". Auf dem Odys Sense 7 stört das Scannen das WLAN (gemeinsamer Funkchip) – "
+                + "deshalb standardmäßig aus. Umschalten startet die App neu.");
+        proxyInfo.setPadding(0, pad, 0, pad / 2);
+        l.addView(proxyInfo);
+        l.addView(button(Config.btProxy(this) ? "Bluetooth-Proxy ausschalten" : "Bluetooth-Proxy einschalten",
+                this::toggleProxy));
+
         ScrollView sv = new ScrollView(this);
         sv.addView(l);
         setContentView(sv);
+    }
+
+    private void toggleProxy() {
+        boolean on = !Config.btProxy(this);
+        Config.setBtProxy(this, on);
+        if (!on) {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a != null && a.isEnabled()) a.disable();
+        }
+        // Prozess neu starten, damit der Proxy-Server (Port 6053) sicher startet bzw. weg ist
+        Intent i = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_CANCEL_CURRENT);
+        AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+        am.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 800, pi);
+        finishAffinity();
+        android.os.Process.killProcess(android.os.Process.myPid());
     }
 
     private Button button(String text, Runnable r) {
