@@ -26,6 +26,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   Biertage haben Vorrang, auch die mit wechselndem Datum (IPA-Tag, Internationaler Tag des
   Bieres, Stout-Tag).
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
+- Mondphase als gezeichnete Scheibe mit Text („abnehmender Mond“, „Vollmond in 3 Tagen“,
+  „Heute Vollmond“), offline berechnet nach Meeus – auf wenige Minuten genau
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)
 - Ausfallsicher: Fällt die Station oder Home Assistant aus, bleiben die letzten gültigen
   Werte stehen, werden aber **grau** dargestellt; die Statuszeile sagt, was fehlt und von

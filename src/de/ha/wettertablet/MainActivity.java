@@ -128,6 +128,8 @@ public class MainActivity extends Activity implements SensorEventListener {
     private TextView status;
     /** Gedenk-/Aktions-/Namenstag unter dem Datum. */
     private TextView gedenk;
+    private MoonView moon;
+    private TextView moonText;
 
     private final Runnable poll = new Runnable() {
         @Override
@@ -481,6 +483,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (!gd.equals(gedenk.getText().toString())) gedenk.setText(gd);
         gedenk.setVisibility(gd.isEmpty() ? View.GONE : View.VISIBLE);
 
+        moon.setPhase(Mond.alter(System.currentTimeMillis()));
+        String mt = Mond.text(java.util.Calendar.getInstance());
+        if (!mt.equals(moonText.getText().toString())) moonText.setText(mt);
+
         sunRise.setText(localTime(attr(SUN, "next_rising")));
         sunSet.setText(localTime(attr(SUN, "next_setting")));
 
@@ -634,6 +640,17 @@ public class MainActivity extends Activity implements SensorEventListener {
         left.addView(date);
         left.addView(gedenk);
         left.addView(spacer());
+        LinearLayout moonRow = new LinearLayout(this);
+        moonRow.setOrientation(LinearLayout.HORIZONTAL);
+        moonRow.setGravity(Gravity.CENTER_VERTICAL);
+        moon = new MoonView(this);
+        moonRow.addView(moon, new LinearLayout.LayoutParams(dp(52), dp(40)));
+        moonText = text(18, TXT2);
+        moonText.setPadding(dp(12), 0, 0, 0);
+        moonRow.addView(moonText);
+        left.addView(moonRow);
+        View gap0 = new View(this);
+        left.addView(gap0, new LinearLayout.LayoutParams(1, dp(14)));
         left.addView(sunRow(true, "Aufgang", sunRise));
         View gap = new View(this);
         left.addView(gap, new LinearLayout.LayoutParams(1, dp(14)));
