@@ -26,6 +26,8 @@ import java.util.Map;
 /**
  * Bluetooth-Test (Einstellungen → „Bluetooth testen“): scannt BLE-Werbepakete und zeigt,
  * wie viele Geräte und Pakete pro Sekunde ankommen. Vorstufe für einen Bluetooth-Proxy.
+ * Achtung: Auf dem Odys Sense 7 stört eingeschaltetes Bluetooth das WLAN – während des Tests
+ * hat die Wetteranzeige keine Verbindung. Beim Verlassen wird Bluetooth wieder ausgeschaltet.
  * Log-Tag "BleTest", lesbar per: adb logcat -s BleTest
  */
 public class BleTestActivity extends Activity {
@@ -39,6 +41,8 @@ public class BleTestActivity extends Activity {
     private BluetoothLeScanner scanner;
     private TextView summary, list;
     private boolean scanning = false;
+    /** War Bluetooth vor dem Test aus, wird es danach wieder ausgeschaltet (WLAN-Störung!). */
+    private boolean enabledByTest = false;
 
     private final ScanCallback cb = new ScanCallback() {
         @Override
@@ -100,6 +104,7 @@ public class BleTestActivity extends Activity {
         }
         if (!adapter.isEnabled()) {
             Log.i(TAG, "Bluetooth aus – schalte ein");
+            enabledByTest = true;
             adapter.enable();
         }
         ui.post(tick);
@@ -111,6 +116,11 @@ public class BleTestActivity extends Activity {
         super.onPause();
         ui.removeCallbacksAndMessages(null);
         stopScan();
+        if (enabledByTest && adapter != null) {
+            Log.i(TAG, "Test beendet – schalte Bluetooth wieder aus");
+            adapter.disable();
+            enabledByTest = false;
+        }
     }
 
     private void startScan() {

@@ -25,8 +25,17 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   Ladezustand, Raumhelligkeit (Lichtsensor), WLAN-Signal und „Letzte Meldung“
   (einmal pro Minute; bleibt sie aus, ist das Tablet offline). Darüber lassen sich in HA
   Warnungen bauen, z. B. „Netzteil abgezogen“ oder „Tablet seit 10 min still“.
-- Sensortest in den Einstellungen („Sensoren testen“): zeigt, welche der vom Tablet
-  gemeldeten Sensoren wirklich Werte liefern
+- **Bluetooth-Proxy** für Home Assistant (z. B. für
+  [Bermuda](https://github.com/agittins/bermuda)): Die App gibt sich als ESPHome-Gerät mit
+  passivem Bluetooth-Proxy aus (Native API, Port 6053, unverschlüsselt) und leitet alle
+  empfangenen BLE-Werbepakete roh an HA weiter. Einbinden in HA: Integration „ESPHome“ →
+  Host = IP des Tablets, Port 6053. Gescannt wird nur, solange HA verbunden ist.
+  *Hinweis:* Beim Odys Sense 7 teilen sich WLAN (2,4 GHz) und Bluetooth einen Funkchip.
+  Der Proxy scannt deshalb in der Stufe „ausgewogen“ und pausiert sich für 10 Minuten,
+  sobald die Wetteranzeige keine Daten mehr bekommt. Die Ausbeute ist auf diesem Gerät
+  bescheiden (~2–3 Pakete/s).
+- Sensor- und Bluetooth-Test in den Einstellungen: zeigen, welche der vom Tablet
+  gemeldeten Sensoren wirklich Werte liefern bzw. wie gut Bluetooth empfängt
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
@@ -108,4 +117,5 @@ adb shell settings put system screen_off_timeout 2147483647
 
 Das Token liegt in den privaten App-Einstellungen. Die App spricht HA per
 unverschlüsseltem HTTP im lokalen Netz an (`usesCleartextTraffic`); für den
-Einsatz außerhalb des Heimnetzes ist sie nicht gedacht.
+Einsatz außerhalb des Heimnetzes ist sie nicht gedacht. Auch der Bluetooth-Proxy auf Port 6053
+ist unverschlüsselt und ohne Passwort – jedes Gerät im Heimnetz kann sich damit verbinden.

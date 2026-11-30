@@ -87,7 +87,7 @@ public class SettingsActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_HOME_SETTINGS))));
         row2.addView(button("Sensoren testen", () ->
                 startActivity(new Intent(this, SensorTestActivity.class))));
-        row2.addView(button("Bluetooth testen", () ->
+        row2.addView(button("Bluetooth testen (stört WLAN)", () ->
                 startActivity(new Intent(this, BleTestActivity.class))));
 
         ScrollView sv = new ScrollView(this);
