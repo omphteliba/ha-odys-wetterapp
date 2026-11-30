@@ -11,13 +11,17 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 
 ## Funktionen
 
-- Kacheln für Temperatur (mit Taupunkt und Windchill), Wind (Geschwindigkeit,
-  Böen, Richtungspfeil, Beaufort), Luftfeuchte (relativ und absolut), Regen
-  (heute/Monat, Kachel färbt sich bei Nässe), Luftdruck mit 3-h-Tendenz sowie
-  Sonnenauf- und -untergang mit UV-Index und Helligkeit
-- Temperaturverlauf der letzten 24 Stunden
-- Uhr und Statuszeile (Verbindungsfehler, schwache Batterie der Station)
-- Aktualisierung alle 30 s, Verlauf alle 10 min, bei Fehlern schneller Neuversuch
+- Auf gute Lesbarkeit für ältere Menschen ausgelegt: große Uhr, wenige große Werte
+- Luftdruck als größte Kachel, mit farbigem Tendenzpfeil (steigt / fällt / gleichbleibend
+  über 3 Stunden)
+- Temperatur mit gefühlter Temperatur (Windchill) und Taupunkt
+- Wind (Geschwindigkeit, Böen, Richtungspfeil, Beaufort), Regen (heute/Monat, Kachel
+  färbt sich bei Nässe), Luftfeuchte (relativ und absolut)
+- Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
+- Statuszeile (Verbindungsfehler, schwache Batterie der Station)
+- Aktualisierung alle 30 s, bei Fehlern schneller Neuversuch
+- Sensortest in den Einstellungen („Sensoren testen“): zeigt, welche der vom Tablet
+  gemeldeten Sensoren wirklich Werte liefern
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt

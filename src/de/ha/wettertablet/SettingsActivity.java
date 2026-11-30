@@ -85,6 +85,8 @@ public class SettingsActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_SETTINGS))));
         row2.addView(button("Startbildschirm wählen", () ->
                 startActivity(new Intent(Settings.ACTION_HOME_SETTINGS))));
+        row2.addView(button("Sensoren testen", () ->
+                startActivity(new Intent(this, SensorTestActivity.class))));
 
         ScrollView sv = new ScrollView(this);
         sv.addView(l);
