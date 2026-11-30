@@ -1,0 +1,13 @@
+# Build-Ausgaben
+build/
+*.apk
+*.idsig
+
+# Tablet-Screenshots, Fremd-APKs, Launcher-DB (lokal, nicht versionieren)
+downloads/
+
+# Zugangsdaten
+ha_token*.txt
+*.keystore
+
+__pycache__/

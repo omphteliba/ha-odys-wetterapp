@@ -1,0 +1,378 @@
+{
+  "kiosk_mode": {
+    "kiosk": true
+  },
+  "button_card_templates": {
+    "ws_kachel": {
+      "show_name": false,
+      "show_icon": false,
+      "show_state": false,
+      "tap_action": {
+        "action": "none"
+      },
+      "hold_action": {
+        "action": "none"
+      },
+      "styles": {
+        "card": [
+          {
+            "height": "170px"
+          },
+          {
+            "padding": "10px 14px"
+          },
+          {
+            "border-radius": "14px"
+          },
+          {
+            "background": "#1c1f26"
+          },
+          {
+            "color": "#e8eaed"
+          }
+        ],
+        "grid": [
+          {
+            "grid-template-areas": "\"label\" \"big\" \"sub\""
+          },
+          {
+            "grid-template-rows": "auto 1fr auto"
+          },
+          {
+            "grid-template-columns": "1fr"
+          },
+          {
+            "height": "100%"
+          }
+        ],
+        "custom_fields": {
+          "label": [
+            {
+              "justify-self": "start"
+            },
+            {
+              "font-size": "17px"
+            },
+            {
+              "color": "#9aa0a6"
+            },
+            {
+              "text-transform": "uppercase"
+            },
+            {
+              "letter-spacing": "1px"
+            }
+          ],
+          "big": [
+            {
+              "justify-self": "start"
+            },
+            {
+              "align-self": "center"
+            },
+            {
+              "font-size": "54px"
+            },
+            {
+              "font-weight": "500"
+            },
+            {
+              "line-height": "1.1"
+            },
+            {
+              "white-space": "nowrap"
+            }
+          ],
+          "sub": [
+            {
+              "justify-self": "start"
+            },
+            {
+              "font-size": "18px"
+            },
+            {
+              "color": "#bdc1c6"
+            },
+            {
+              "text-align": "left"
+            },
+            {
+              "white-space": "nowrap"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "views": [
+    {
+      "title": "Wetter",
+      "path": "wetter",
+      "theme": "Google Dark Theme",
+      "type": "custom:grid-layout",
+      "layout": {
+        "grid-template-columns": "350px 1fr 1fr",
+        "grid-template-rows": "170px 170px 1fr",
+        "grid-template-areas": "\"uhr temp wind\" \"uhr feuchte regen\" \"uhr graph graph\"",
+        "grid-gap": "8px",
+        "margin": "0",
+        "padding": "8px",
+        "height": "calc(100vh - 16px)"
+      },
+      "cards": [
+        {
+          "type": "vertical-stack",
+          "view_layout": {
+            "grid-area": "uhr"
+          },
+          "cards": [
+            {
+              "type": "clock",
+              "clock_size": "large",
+              "time_format": "24",
+              "show_seconds": false
+            },
+            {
+              "type": "custom:button-card",
+              "template": "ws_kachel",
+              "entity": "sensor.luftdruck_meereshohe_garagendach",
+              "triggers_update": [
+                "sensor.luftdruck_tendenz_3h_garagendach"
+              ],
+              "styles": {
+                "card": [
+                  {
+                    "height": "170px"
+                  }
+                ]
+              },
+              "custom_fields": {
+                "label": "Luftdruck",
+                "big": "[[[ var p = parseFloat(entity.state); return (isNaN(p) ? '–' : Math.round(p)) + '<span style=\"font-size:26px;color:#9aa0a6\"> hPa</span>'; ]]]",
+                "sub": "[[[ var s = states['sensor.luftdruck_tendenz_3h_garagendach']; var t = s ? parseFloat(s.state) : NaN; if (isNaN(t)) return 'Tendenz wird ermittelt'; var v = (t > 0 ? '+' : '') + t.toFixed(1).replace('.', ','); return t >= 1 ? '↗ steigend (' + v + ' in 3 h)' : t <= -1 ? '↘ fallend (' + v + ' in 3 h)' : '→ gleichbleibend (' + v + ')'; ]]]"
+              }
+            },
+            {
+              "type": "custom:button-card",
+              "template": "ws_kachel",
+              "entity": "sun.sun",
+              "triggers_update": [
+                "sensor.garagendach_sbws_90cm_6e88_beleuchtungsstarke"
+              ],
+              "styles": {
+                "card": [
+                  {
+                    "height": "150px"
+                  },
+                  {
+                    "margin-top": "0"
+                  }
+                ],
+                "custom_fields": {
+                  "big": [
+                    {
+                      "font-size": "30px"
+                    }
+                  ]
+                }
+              },
+              "custom_fields": {
+                "label": "Sonne",
+                "big": "[[[ function z(s){ var d = new Date(s); var h = d.getHours(), m = d.getMinutes(); return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; } var a = entity.attributes; return '<ha-icon icon=\"mdi:weather-sunset-up\" style=\"--mdc-icon-size:30px;color:#fdd663\"></ha-icon> ' + z(a.next_rising) + '&nbsp;&nbsp;<ha-icon icon=\"mdi:weather-sunset-down\" style=\"--mdc-icon-size:30px;color:#f9ab00\"></ha-icon> ' + z(a.next_setting); ]]]",
+                "sub": "[[[ var l = parseFloat(states['sensor.garagendach_sbws_90cm_6e88_beleuchtungsstarke'].state); return isNaN(l) ? '' : 'Helligkeit ' + (l >= 1000 ? (l / 1000).toFixed(1).replace('.', ',') + ' klx' : Math.round(l) + ' lx'); ]]]"
+              }
+            }
+          ]
+        },
+        {
+          "type": "custom:button-card",
+          "template": "ws_kachel",
+          "view_layout": {
+            "grid-area": "temp"
+          },
+          "entity": "sensor.garagendach_sbws_90cm_6e88_temperatur",
+          "triggers_update": [
+            "sensor.garagendach_sbws_90cm_6e88_taupunkt",
+            "sensor.draussen_wind_chill"
+          ],
+          "custom_fields": {
+            "label": "Außen",
+            "big": "[[[ var t = parseFloat(entity.state); if (isNaN(t)) return '–'; var c = t < 0 ? '#8ab4f8' : t < 10 ? '#78d9ec' : t < 20 ? '#81c995' : t < 28 ? '#fdd663' : '#f28b82'; return '<span style=\"color:' + c + '\">' + t.toFixed(1).replace('.', ',') + '</span><span style=\"font-size:26px;color:#9aa0a6\"> °C</span>'; ]]]",
+            "sub": "[[[ function f(id){ var s = states[id]; var v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? '–' : v.toFixed(1).replace('.', ','); } return 'Taupunkt ' + f('sensor.garagendach_sbws_90cm_6e88_taupunkt') + ' °C · gefühlt ' + f('sensor.draussen_wind_chill') + ' °C'; ]]]"
+          }
+        },
+        {
+          "type": "custom:button-card",
+          "template": "ws_kachel",
+          "view_layout": {
+            "grid-area": "wind"
+          },
+          "entity": "sensor.garagendach_sbws_90cm_6e88_geschwindigkeit",
+          "triggers_update": [
+            "sensor.garagendach_sbws_90cm_6e88_geschwindigkeit_2",
+            "sensor.garagendach_sbws_90cm_6e88_richtung",
+            "sensor.windrichtung_garagendach",
+            "sensor.windstarke_garagendach"
+          ],
+          "styles": {
+            "grid": [
+              {
+                "grid-template-areas": "\"label pfeil\" \"big pfeil\" \"sub sub\""
+              },
+              {
+                "grid-template-columns": "1fr 90px"
+              }
+            ],
+            "custom_fields": {
+              "pfeil": [
+                {
+                  "align-self": "center"
+                },
+                {
+                  "justify-self": "center"
+                }
+              ]
+            }
+          },
+          "custom_fields": {
+            "label": "[[[ var b = states['sensor.windstarke_garagendach']; return 'Wind' + (b ? ' · ' + b.state + ' Bft' : ''); ]]]",
+            "big": "[[[ var v = parseFloat(entity.state); if (isNaN(v)) return '–'; return Math.round(v * 3.6) + '<span style=\"font-size:26px;color:#9aa0a6\"> km/h</span>'; ]]]",
+            "pfeil": "[[[ var d = parseFloat(states['sensor.garagendach_sbws_90cm_6e88_richtung'].state); var n = states['sensor.windrichtung_garagendach'] ? states['sensor.windrichtung_garagendach'].state : ''; if (isNaN(d)) return ''; return '<div style=\"text-align:center\"><ha-icon icon=\"mdi:navigation\" style=\"--mdc-icon-size:54px;color:#8ab4f8;display:inline-block;transform:rotate(' + ((d + 180) % 360) + 'deg)\"></ha-icon><div style=\"font-size:20px;color:#bdc1c6\">' + n + '</div></div>'; ]]]",
+            "sub": "[[[ var g = parseFloat(states['sensor.garagendach_sbws_90cm_6e88_geschwindigkeit_2'].state); return 'Böen ' + (isNaN(g) ? '–' : Math.round(g * 3.6)) + ' km/h'; ]]]"
+          }
+        },
+        {
+          "type": "custom:button-card",
+          "template": "ws_kachel",
+          "view_layout": {
+            "grid-area": "feuchte"
+          },
+          "entity": "sensor.garagendach_sbws_90cm_6e88_luftfeuchtigkeit",
+          "triggers_update": [
+            "sensor.draussen_absolute_luftfeuchtigkeit"
+          ],
+          "custom_fields": {
+            "label": "Luftfeuchte",
+            "big": "[[[ var h = parseFloat(entity.state); return (isNaN(h) ? '–' : Math.round(h)) + '<span style=\"font-size:26px;color:#9aa0a6\"> %</span>'; ]]]",
+            "sub": "[[[ var a = parseFloat(states['sensor.draussen_absolute_luftfeuchtigkeit'].state); return isNaN(a) ? '' : 'absolut ' + a.toFixed(1).replace('.', ',') + ' g/m³'; ]]]"
+          }
+        },
+        {
+          "type": "custom:button-card",
+          "template": "ws_kachel",
+          "view_layout": {
+            "grid-area": "regen"
+          },
+          "entity": "sensor.garagendach_sbws_90cm_6e88_regen_heute",
+          "triggers_update": [
+            "sensor.garagendach_sbws_90cm_6e88_regen_monat",
+            "binary_sensor.garagendach_sbws_90cm_6e88_feuchte"
+          ],
+          "styles": {
+            "card": [
+              {
+                "background": "[[[ return states['binary_sensor.garagendach_sbws_90cm_6e88_feuchte'].state === 'on' ? '#1a2a40' : '#1c1f26'; ]]]"
+              }
+            ]
+          },
+          "custom_fields": {
+            "label": "[[[ return states['binary_sensor.garagendach_sbws_90cm_6e88_feuchte'].state === 'on' ? '<span style=\"color:#8ab4f8\">Regen heute · nass</span>' : 'Regen heute'; ]]]",
+            "big": "[[[ var r = parseFloat(entity.state); return (isNaN(r) ? '–' : r.toFixed(1).replace('.', ',')) + '<span style=\"font-size:26px;color:#9aa0a6\"> mm</span>'; ]]]",
+            "sub": "[[[ var m = parseFloat(states['sensor.garagendach_sbws_90cm_6e88_regen_monat'].state); return 'Monat ' + (isNaN(m) ? '–' : m.toFixed(1).replace('.', ',')) + ' mm'; ]]]"
+          }
+        },
+        {
+          "type": "vertical-stack",
+          "view_layout": {
+            "grid-area": "graph"
+          },
+          "cards": [
+            {
+              "type": "conditional",
+              "conditions": [
+                {
+                  "condition": "numeric_state",
+                  "entity": "sensor.stadt_worms_current_warning_level",
+                  "above": 0
+                }
+              ],
+              "card": {
+                "type": "custom:button-card",
+                "entity": "sensor.stadt_worms_current_warning_level",
+                "show_name": false,
+                "show_state": false,
+                "icon": "mdi:alert",
+                "layout": "icon_label",
+                "show_label": true,
+                "label": "[[[ var a = entity.attributes; return a.warning_1_name ? a.warning_1_name : 'DWD-Warnung Stufe ' + entity.state; ]]]",
+                "tap_action": {
+                  "action": "none"
+                },
+                "styles": {
+                  "card": [
+                    {
+                      "padding": "6px 12px"
+                    },
+                    {
+                      "background": "#5c2b29"
+                    },
+                    {
+                      "border-radius": "14px"
+                    }
+                  ],
+                  "icon": [
+                    {
+                      "width": "28px"
+                    },
+                    {
+                      "color": "#fdd663"
+                    }
+                  ],
+                  "label": [
+                    {
+                      "font-size": "20px"
+                    },
+                    {
+                      "color": "#fdd663"
+                    },
+                    {
+                      "justify-self": "start"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "custom:mini-graph-card",
+              "hours_to_show": 24,
+              "points_per_hour": 2,
+              "line_width": 3,
+              "height": 150,
+              "font_size": 80,
+              "animate": false,
+              "show": {
+                "name": false,
+                "icon": false,
+                "state": false,
+                "fill": "fade",
+                "labels": true,
+                "legend": false,
+                "extrema": false
+              },
+              "entities": [
+                {
+                  "entity": "sensor.garagendach_sbws_90cm_6e88_temperatur",
+                  "name": "Temperatur",
+                  "color": "#fdd663"
+                }
+              ],
+              "card_mod": {
+                "style": "ha-card { background: #1c1f26; border-radius: 14px; }"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
