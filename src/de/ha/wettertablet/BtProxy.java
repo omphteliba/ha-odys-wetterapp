@@ -7,7 +7,14 @@ import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.NetworkInfo;
+import android.net.wifi.SupplicantState;
+import android.net.wifi.WifiManager;
+import android.os.SystemClock;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,8 +46,10 @@ import java.util.List;
  *
  * Auf dem Odys Sense 7 Plus 3G teilen sich WLAN (2,4 GHz) und Bluetooth einen Funkchip.
  * Gemessen: Scan-Stufe „ausgewogen“ ohne WLAN-Verlust, aber nur ~2–3 Pakete/s (ohne WLAN-Last
- * ~60/s). Einmal fiel das WLAN während eines Dauer-Scans komplett aus – daher die Sicherung
- * {@link #reportNetwork}: Hat die Wetteranzeige keine Verbindung, pausiert der Scan.
+ * ~60/s). Gescannt wird in der sparsamsten Stufe. Im Betrieb trennt sich das WLAN während des Scans trotzdem immer wieder – daher:
+ * Bricht das WLAN ab (oder die Wetteranzeige bekommt keine Daten), pausiert der Scan sofort,
+ * zuerst 10 min, bei wiederholten Abbrüchen jeweils doppelt so lange (bis 4 h). Lief der Scan
+ * 30 min ohne Abbruch, beginnt die Staffel wieder bei 10 min. Ohne WLAN wird nie gescannt.
  */
 final class BtProxy {
     private static final String TAG = "BtProxy";
@@ -73,9 +82,17 @@ final class BtProxy {
     private BluetoothLeScanner scanner;
     private boolean scanning = false;
     /** Sicherung: Bekommt die Wetteranzeige keine Daten mehr, pausiert der Scan. */
-    private static final long PAUSE_MS = 10 * 60_000;
+    private static final long PAUSE_MS = 10 * 60_000L;
+    private static final long MAX_PAUSE_MS = 4 * 3600_000L;
+    /** So lange ohne Abbruch gescannt → Pausen-Staffel zurücksetzen. */
+    private static final long STABLE_MS = 30 * 60_000L;
     private int failures = 0;
     private long pausedUntil = 0;
+    /** Anzahl Abbrüche in Folge (bestimmt die Pausenlänge). */
+    private int strikes = 0;
+    private long scanStartedAt = 0;
+    private boolean wifiUp = false;
+    private int wifiDrops = 0;
 
     static synchronized BtProxy get(Context c) {
         if (instance == null) instance = new BtProxy(c.getApplicationContext());
@@ -96,6 +113,57 @@ final class BtProxy {
         t.setDaemon(true);
         t.start();
         main.postDelayed(flusher, FLUSH_MS);
+        // Liefert sofort den aktuellen Zustand (sticky) und danach jede Änderung – im Main-Thread.
+        ctx.registerReceiver(wifiWatch, new IntentFilter(WifiManager.NETWORK_STATE_CHANGED_ACTION));
+        // Kurze Abbrüche (Neuverbindung in < 1 s, z. B. Wechsel zwischen Access Points) meldet
+        // Android nicht als „getrennt“ – nur der Treiberzustand zeigt sie.
+        ctx.registerReceiver(supplicantWatch, new IntentFilter(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION));
+    }
+
+    private final BroadcastReceiver supplicantWatch = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            SupplicantState st = i.getParcelableExtra(WifiManager.EXTRA_NEW_STATE);
+            // Alles außer „verbunden“ und dem regelmäßigen Schlüsselwechsel (Handshake) ist ein Abbruch
+            boolean drop = st == SupplicantState.DISCONNECTED || st == SupplicantState.INACTIVE
+                    || st == SupplicantState.SCANNING || st == SupplicantState.AUTHENTICATING
+                    || st == SupplicantState.ASSOCIATING || st == SupplicantState.ASSOCIATED;
+            if (drop && scanning) {
+                wifiDrops++;
+                pause("WLAN kurz getrennt");
+            }
+        }
+    };
+
+    private final BroadcastReceiver wifiWatch = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            NetworkInfo ni = i.getParcelableExtra(WifiManager.EXTRA_NETWORK_INFO);
+            boolean up = ni != null && ni.isConnected();
+            if (up == wifiUp) return;
+            wifiUp = up;
+            if (!up) {
+                if (scanning) {
+                    wifiDrops++;
+                    pause("WLAN getrennt");
+                }
+            } else {
+                Log.i(TAG, "WLAN verbunden");
+                updateScan();
+            }
+        }
+    };
+
+    /** Scan stoppen und gestaffelt pausieren (10, 20, 40 … min, höchstens 4 h). */
+    private void pause(String why) {
+        long now = SystemClock.elapsedRealtime();
+        if (scanning && now - scanStartedAt > STABLE_MS) strikes = 0;
+        long d = Math.min(PAUSE_MS << Math.min(strikes, 10), MAX_PAUSE_MS);
+        strikes++;
+        pausedUntil = now + d;
+        Log.w(TAG, why + " – Bluetooth-Scan pausiert für " + (d / 60_000) + " min (Abbruch " + strikes + " in Folge)");
+        stopScanning();
+        main.postDelayed(this::updateScan, d + 1000);
     }
 
     /**
@@ -109,12 +177,7 @@ final class BtProxy {
                 return;
             }
             failures++;
-            if (failures >= 2 && scanning) {
-                pausedUntil = android.os.SystemClock.elapsedRealtime() + PAUSE_MS;
-                Log.w(TAG, "Wetteranzeige ohne Verbindung – Bluetooth-Scan pausiert für 10 min");
-                stopScanning();
-                main.postDelayed(this::updateScan, PAUSE_MS + 1000);
-            }
+            if (failures >= 2 && scanning) pause("Wetteranzeige ohne Verbindung");
         });
     }
 
@@ -307,8 +370,8 @@ final class BtProxy {
         BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
         BluetoothAdapter a = bm == null ? null : bm.getAdapter();
         if (a == null) return;
-        boolean paused = android.os.SystemClock.elapsedRealtime() < pausedUntil;
-        if (subscribed && !scanning && !paused) {
+        boolean paused = SystemClock.elapsedRealtime() < pausedUntil;
+        if (subscribed && !scanning && !paused && wifiUp) {
             if (!a.isEnabled()) {
                 a.enable();
                 main.postDelayed(this::updateScan, 2000);
@@ -319,7 +382,7 @@ final class BtProxy {
                 main.postDelayed(this::updateScan, 2000);
                 return;
             }
-            int mode = ScanSettings.SCAN_MODE_BALANCED;
+            int mode = ScanSettings.SCAN_MODE_LOW_POWER;
             ScanSettings s = new ScanSettings.Builder()
                     .setScanMode(mode)
                     .setReportDelay(0)
@@ -328,6 +391,7 @@ final class BtProxy {
             try {
                 scanner.startScan(null, s, cb);
                 scanning = true;
+                scanStartedAt = SystemClock.elapsedRealtime();
                 Log.i(TAG, "Bluetooth-Scan gestartet");
             } catch (Exception e) {
                 Log.w(TAG, "Scan-Start fehlgeschlagen: " + e.getMessage());
@@ -358,7 +422,8 @@ final class BtProxy {
         long now = android.os.SystemClock.elapsedRealtime();
         if (now - lastStat > 300_000) {
             lastStat = now;
-            Log.i(TAG, "Statistik: empfangen " + seen + ", weitergeleitet " + forwarded);
+            Log.i(TAG, "Statistik: empfangen " + seen + ", weitergeleitet " + forwarded
+                    + ", WLAN-Abbrüche beim Scan " + wifiDrops);
         }
         if (!subscribed) return;
         ScanRecord rec = r.getScanRecord();

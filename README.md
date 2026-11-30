@@ -37,9 +37,12 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   empfangenen BLE-Werbepakete roh an HA weiter. Einbinden in HA: Integration „ESPHome“ →
   Host = IP des Tablets, Port 6053. Gescannt wird nur, solange HA verbunden ist.
   *Hinweis:* Beim Odys Sense 7 teilen sich WLAN (2,4 GHz) und Bluetooth einen Funkchip.
-  Der Proxy scannt deshalb in der Stufe „ausgewogen“ und pausiert sich für 10 Minuten,
-  sobald die Wetteranzeige keine Daten mehr bekommt. Die Ausbeute ist auf diesem Gerät
-  bescheiden (~2–3 Pakete/s).
+  Schon nach 10–40 s Scan verliert es die WLAN-Verbindung (`reason=4`, bei zwei
+  Access Points oft nur als Wechsel für 0,3 s sichtbar). Der Proxy scannt deshalb in der
+  sparsamsten Stufe, überwacht den WLAN-Treiber und pausiert beim ersten Abbruch sofort:
+  10 min, bei weiteren Abbrüchen jeweils doppelt so lange (bis 4 h); nach 30 min stabilem
+  Scan wieder ab 10 min. Ohne WLAN wird nie gescannt. Auf diesem Gerät trägt der Proxy
+  daher kaum etwas bei – auf Tablets mit getrennten Funkchips sollte er gut laufen.
 - Sensor- und Bluetooth-Test in den Einstellungen: zeigen, welche der vom Tablet
   gemeldeten Sensoren wirklich Werte liefern bzw. wie gut Bluetooth empfängt
 - Fest im Querformat, Vollbild ohne System-Leisten
