@@ -1,0 +1,102 @@
+# Wetter-Tablet für Home Assistant
+
+Eine kleine native Android-App, die ein altes Tablet in eine Vollbild-Anzeige
+für eine Wetterstation in [Home Assistant](https://www.home-assistant.io/) verwandelt.
+
+Entstanden für ein **Odys Sense 7 Plus 3G** (Android 6.0.1, 1024×600). Der
+System-WebView solcher Geräte ist so alt (hier Version 44 von 2015), dass das
+HA-Frontend weder im Companion-App-WebView noch in Fully Kiosk läuft. Diese App
+umgeht das: Sie rendert nichts Webbasiertes, sondern holt die Werte direkt über
+die HA-REST-API und zeichnet sie mit nativen Android-Views.
+
+## Funktionen
+
+- Kacheln für Temperatur (mit Taupunkt und Windchill), Wind (Geschwindigkeit,
+  Böen, Richtungspfeil, Beaufort), Luftfeuchte (relativ und absolut), Regen
+  (heute/Monat, Kachel färbt sich bei Nässe), Luftdruck mit 3-h-Tendenz sowie
+  Sonnenauf- und -untergang mit UV-Index und Helligkeit
+- Temperaturverlauf der letzten 24 Stunden
+- Uhr und Statuszeile (Verbindungsfehler, schwache Batterie der Station)
+- Aktualisierung alle 30 s, Verlauf alle 10 min, bei Fehlern schneller Neuversuch
+- Fest im Querformat, Vollbild ohne System-Leisten
+- Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
+- Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
+- Keine Wettervorhersage – nur die Messwerte der eigenen Station
+
+## Voraussetzungen
+
+- Android 5.0 oder neuer (getestet mit Android 6.0.1)
+- Home Assistant im lokalen Netz, erreichbar per HTTP
+- Ein langlebiges Zugangstoken (HA → Profil → Sicherheit → „Langlebige Zugangstoken“).
+  Am besten für einen eigenen Nicht-Admin-Benutzer.
+
+## An die eigene Station anpassen
+
+Die Entitäts-IDs stehen fest in
+[`src/de/ha/wettertablet/MainActivity.java`](src/de/ha/wettertablet/MainActivity.java)
+(Konstanten am Anfang der Klasse). Die meisten kommen direkt von einer Ecowitt-WS90
+(hier als `sensor.garagendach_sbws_90cm_6e88_*` eingebunden); dafür reicht es,
+das Präfix `P` anzupassen.
+
+Einige Werte sind in HA selbst abgeleitete Template-Sensoren und müssen bei dir
+entweder ebenfalls existieren oder angepasst werden:
+
+| Konstante | Entität | Bedeutung |
+|---|---|---|
+| `CHILL` | `sensor.draussen_wind_chill` | Windchill |
+| `DIR_TXT` | `sensor.windrichtung_garagendach` | Windrichtung als Text (N, NO, …) |
+| `BFT` | `sensor.windstarke_garagendach` | Windstärke in Beaufort |
+| `ABS_HUM` | `sensor.draussen_absolute_luftfeuchtigkeit` | Absolute Feuchte (z. B. per [Thermal Comfort](https://github.com/dolezsa/thermal_comfort)) |
+| `PRESS` | `sensor.luftdruck_meereshohe_garagendach` | Luftdruck auf Meereshöhe |
+| `PRESS_TREND` | `sensor.luftdruck_tendenz_3h_garagendach` | Druckänderung der letzten 3 h |
+
+Die voreingestellte HA-Adresse (`DEFAULT_URL` in
+[`Config.java`](src/de/ha/wettertablet/Config.java)) lässt sich auch später in der
+App ändern.
+
+## Bauen
+
+Ohne Gradle, nur mit den Android-Build-Tools:
+
+```bash
+bash build.sh
+```
+
+Benötigt werden ein JDK (17) im `PATH`, das Android SDK mit `build-tools` und einer
+`platforms`-Version (Standard: `%LOCALAPPDATA%\Android\Sdk`, sonst `ANDROID_HOME`
+setzen) sowie Python. Das Skript nimmt die jeweils neuesten Build-Tools und
+Plattform, signiert mit dem Debug-Keystore (wird bei Bedarf angelegt, alternativ
+`KEYSTORE` setzen) und erzeugt `wetter-tablet.apk`.
+
+Unter Windows läuft es in Git Bash.
+
+## Installieren und einrichten
+
+```bash
+adb install -r wetter-tablet.apk
+```
+
+Das Token kommt auf eine von zwei Arten in die App:
+
+1. **In der App:** lange auf die Uhr drücken → Einstellungen → HA-Adresse und Token eintragen.
+2. **Per Datei:** Token in eine Textdatei schreiben und aufs Tablet kopieren. Die App
+   liest sie beim Start ein und **löscht sie danach**:
+
+   ```bash
+   adb push token.txt /sdcard/Download/ha_token.txt
+   ```
+   In Git Bash ggf. `MSYS_NO_PATHCONV=1` voranstellen, damit der Pfad nicht umgeschrieben wird.
+
+Danach die Home-Taste drücken und „Wetter“ als Standard-Startbildschirm wählen.
+Damit das Tablet dauerhaft an bleibt, hilft unter anderem:
+
+```bash
+adb shell settings put global stay_on_while_plugged_in 7
+adb shell settings put system screen_off_timeout 2147483647
+```
+
+## Sicherheit
+
+Das Token liegt in den privaten App-Einstellungen. Die App spricht HA per
+unverschlüsseltem HTTP im lokalen Netz an (`usesCleartextTraffic`); für den
+Einsatz außerhalb des Heimnetzes ist sie nicht gedacht.
