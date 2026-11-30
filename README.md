@@ -17,6 +17,11 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 - Temperatur mit gefühlter Temperatur (Windchill) und Taupunkt
 - Wind (Geschwindigkeit, Böen, Richtungspfeil, Beaufort), Regen (heute/Monat, Kachel
   färbt sich bei Nässe), Luftfeuchte (relativ und absolut)
+- Unter dem Datum ein Gedenk-, Aktions- oder Namenstag für jeden Tag (z. B. „Siebenschläfertag“,
+  „Welttag der Meteorologie“, „Namenstag: Andreas“), fest in
+  [`Gedenktage.java`](src/de/ha/wettertablet/Gedenktage.java) hinterlegt – ausgewählt aus
+  Wikipedia ([Liste von Gedenk- und Aktionstagen](https://de.wikipedia.org/wiki/Liste_von_Gedenk-_und_Aktionstagen)
+  und die Tagesartikel, CC BY-SA 4.0). Bewegliche Feste fehlen, einige Tage bleiben leer.
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)
 - Ausfallsicher: Fällt die Station oder Home Assistant aus, bleiben die letzten gültigen

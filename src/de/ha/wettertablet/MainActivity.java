@@ -126,6 +126,8 @@ public class MainActivity extends Activity implements SensorEventListener {
     private TextView pressVal, pressArrow, pressSub;
     private TextView sunRise, sunSet;
     private TextView status;
+    /** Gedenk-/Aktions-/Namenstag unter dem Datum. */
+    private TextView gedenk;
 
     private final Runnable poll = new Runnable() {
         @Override
@@ -475,6 +477,10 @@ public class MainActivity extends Activity implements SensorEventListener {
             pressSub.setText("gleichbleibend · " + delta);
         }
 
+        String gd = Gedenktage.heute();
+        if (!gd.equals(gedenk.getText().toString())) gedenk.setText(gd);
+        gedenk.setVisibility(gd.isEmpty() ? View.GONE : View.VISIBLE);
+
         sunRise.setText(localTime(attr(SUN, "next_rising")));
         sunSet.setText(localTime(attr(SUN, "next_setting")));
 
@@ -615,6 +621,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         date.setFormat12Hour("EEEE, d. MMMM");
         date.setTextSize(20);
         date.setTextColor(TXT2);
+        gedenk = text(17, 0xFFE6C687);
+        gedenk.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        gedenk.setPadding(0, dp(8), 0, 0);
         status = text(14, TXT3);
         status.setGravity(Gravity.CENTER);
         status.setSingleLine(false);
@@ -622,6 +631,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         clock.addView(spacer());
         clock.addView(time);
         clock.addView(date);
+        clock.addView(gedenk);
         clock.addView(spacer());
         clock.addView(status);
         clock.setOnLongClickListener(v -> {
