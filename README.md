@@ -19,6 +19,12 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   färbt sich bei Nässe), Luftfeuchte (relativ und absolut)
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)
+- Ausfallsicher: Fällt die Station oder Home Assistant aus, bleiben die letzten gültigen
+  Werte stehen, werden aber **grau** dargestellt; die Statuszeile sagt, was fehlt und von
+  wann die Werte sind („Wetterstation sendet nicht · Werte von 14:05“). Die Station gilt
+  als stumm, wenn HA alle Rohwerte als `unavailable` meldet oder sich 60 min nichts
+  geändert hat. Werte älter als 6 Stunden werden nicht mehr gezeigt. Die letzten Werte
+  werden gespeichert und überstehen einen Neustart des Tablets.
 - Aktualisierung alle 30 s, bei Fehlern schneller Neuversuch
 - Meldet das Tablet selbst an Home Assistant – über die `mobile_app`-Schnittstelle wie die
   offizielle Companion-App. In HA erscheint ein Gerät „Wetter-Tablet“ mit Akkustand,

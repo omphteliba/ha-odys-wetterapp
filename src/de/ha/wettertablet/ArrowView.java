@@ -18,6 +18,12 @@ public class ArrowView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
+    public void setColor(int color) {
+        if (paint.getColor() == color) return;
+        paint.setColor(color);
+        invalidate();
+    }
+
     /** @param fromDegrees meteorologische Windrichtung (woher), NaN = unbekannt */
     public void setDirection(float fromDegrees) {
         degrees = Float.isNaN(fromDegrees) ? Float.NaN : (fromDegrees + 180f) % 360f;

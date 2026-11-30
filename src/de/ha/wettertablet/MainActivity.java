@@ -2,6 +2,7 @@ package de.ha.wettertablet;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -33,6 +34,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
@@ -82,15 +85,31 @@ public class MainActivity extends Activity implements SensorEventListener {
     private static final int SUN_YELLOW = 0xFFFDD663;
     private static final int SUN_ORANGE = 0xFFF29B5A;
 
+    /** Rohwerte der Station: sind alle „unavailable“, sendet die Station nicht mehr. */
+    private static final String[] STATION_RAW = {TEMP, WIND, GUST, DIR, HUM};
+
     private static final long POLL_MS = 30_000;
+    /** Ohne Änderung an einem Rohwert so lange → Station gilt als stumm. */
+    private static final long STALE_MS = 60 * 60_000L;
+    /** HA so lange nicht erreichbar → Werte grau. */
+    private static final long HA_GREY_MS = 5 * 60_000L;
+    /** Ältere Werte werden gar nicht mehr gezeigt. */
+    private static final long MAX_AGE_MS = 6 * 3600_000L;
+    /** Letzte gültige Werte so oft dauerhaft speichern (übersteht Neustart). */
+    private static final long SAVE_MS = 5 * 60_000L;
     private static final long RETRY_MS = 8_000;
     /** Tablet-Sensoren (Akku, Licht, WLAN) an HA melden. */
     private static final long REPORT_MS = 60_000;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** Letzte gültige Zustände (nie „unavailable“/„unknown“). */
     private final Map<String, JSONObject> states = new ConcurrentHashMap<>();
-    private volatile long lastOk = 0, lastReport = 0;
+    private volatile long lastOk = 0, lastReport = 0, lastSave = 0;
+    /** Alle Rohwerte der Station melden gerade „unavailable“/„unknown“. */
+    private volatile boolean stationDown = false;
+    /** Werte beim Zeichnen ausblenden (zu alt). */
+    private boolean hideValues = false;
     private volatile float lux = Float.NaN;
     private HaReporter reporter;
     private SensorManager sensors;
@@ -127,6 +146,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         density = getResources().getDisplayMetrics().density;
         reporter = new HaReporter(this);
+        loadCache();
         // Bluetooth-Proxy für HA/Bermuda (pausiert sich selbst, wenn das WLAN leidet)
         BtProxy.get(this).start();
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
@@ -210,11 +230,17 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
     }
 
+    private static boolean valid(String st) {
+        return !st.isEmpty() && !"unavailable".equals(st) && !"unknown".equals(st);
+    }
+
     private void fetch() {
         boolean ok = true;
+        Map<String, JSONObject> fresh = new HashMap<>();
         for (String id : ENTITIES) {
             try {
-                states.put(id, new JSONObject(httpGet("/api/states/" + id)));
+                JSONObject o = new JSONObject(httpGet("/api/states/" + id));
+                if (valid(o.optString("state", ""))) fresh.put(id, o);
             } catch (Exception e) {
                 // einzelne fehlende Entität ist kein Verbindungsfehler
                 String m = String.valueOf(e.getMessage());
@@ -227,8 +253,23 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
         long now = System.currentTimeMillis();
         if (ok) {
+            boolean down = true;
+            for (String id : STATION_RAW) if (fresh.containsKey(id)) down = false;
+            stationDown = down;
+            if (down) {
+                // Station stumm: letzte gültige Werte behalten, nur Neues übernehmen (z. B. sun.sun)
+                states.putAll(fresh);
+            } else {
+                // Station sendet: einzelne ausgefallene Werte als „–“ zeigen statt veraltet
+                states.keySet().retainAll(fresh.keySet());
+                states.putAll(fresh);
+            }
             lastOk = now;
             lastError = null;
+            if (now - lastSave > SAVE_MS) {
+                lastSave = now;
+                saveCache();
+            }
             if (now - lastReport > REPORT_MS) {
                 lastReport = now;
                 reporter.report(lux);
@@ -240,6 +281,45 @@ public class MainActivity extends Activity implements SensorEventListener {
             render();
             if (running) ui.postDelayed(poll, fOk ? POLL_MS : RETRY_MS);
         });
+    }
+
+    private SharedPreferences cachePrefs() {
+        return getSharedPreferences("cache", MODE_PRIVATE);
+    }
+
+    private void saveCache() {
+        try {
+            JSONObject all = new JSONObject();
+            for (Map.Entry<String, JSONObject> e : states.entrySet()) all.put(e.getKey(), e.getValue());
+            cachePrefs().edit().putString("states", all.toString()).apply();
+        } catch (Exception ignored) {
+            // Zwischenspeicher ist nur Komfort
+        }
+    }
+
+    private void loadCache() {
+        try {
+            JSONObject all = new JSONObject(cachePrefs().getString("states", "{}"));
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+                String k = it.next();
+                states.put(k, all.getJSONObject(k));
+            }
+        } catch (Exception ignored) {
+            // kaputter Zwischenspeicher → ohne starten
+        }
+    }
+
+    /** Zeitpunkt der letzten Meldung der Station (jüngster Rohwert), 0 = unbekannt. */
+    private long stationTime() {
+        long t = 0;
+        for (String id : STATION_RAW) {
+            JSONObject o = states.get(id);
+            if (o == null) continue;
+            String ts = o.optString("last_reported", "");
+            if (ts.isEmpty()) ts = o.optString("last_updated", "");
+            t = Math.max(t, parseUtc(ts));
+        }
+        return t;
     }
 
     private static final SimpleDateFormat ISO_IN;
@@ -261,6 +341,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     private String state(String id) {
+        if (hideValues && !SUN.equals(id)) return "";
         JSONObject o = states.get(id);
         return o == null ? "" : o.optString("state", "");
     }
@@ -315,37 +396,68 @@ public class MainActivity extends Activity implements SensorEventListener {
         return new SimpleDateFormat("HH:mm", Locale.GERMANY).format(new Date(t));
     }
 
+    /** „14:05“ für heute, sonst „29.11. 14:05“. */
+    private static String clockOrDate(long t) {
+        SimpleDateFormat day = new SimpleDateFormat("yyyyMMdd", Locale.GERMANY);
+        boolean today = day.format(new Date(t)).equals(day.format(new Date()));
+        return new SimpleDateFormat(today ? "HH:mm" : "dd.MM. HH:mm", Locale.GERMANY).format(new Date(t));
+    }
+
     private void render() {
+        long now = System.currentTimeMillis();
+        long dataTs = stationTime();
+        long haAge = now - lastOk;
+        boolean haDown = lastOk > 0 && haAge > 3 * POLL_MS;
+        boolean stationSilent = stationDown || (dataTs > 0 && now - dataTs > STALE_MS);
+        // Werte grau, sobald sie nicht mehr aktuell sind – erkennbar auch ohne die Statuszeile zu lesen
+        boolean grey = stationSilent || (lastOk == 0 && dataTs > 0) || (lastOk > 0 && haAge > HA_GREY_MS);
+        hideValues = dataTs > 0 && now - dataTs > MAX_AGE_MS;
+        int vc = grey ? TXT3 : TXT;
+        int sc = grey ? TXT3 : TXT2;
+
         double t = num(TEMP);
-        tempVal.setText(big(f1(t), "°C", tempColor(t)));
+        tempVal.setText(big(f1(t), "°C", grey ? TXT3 : tempColor(t)));
+        tempSub.setTextColor(sc);
         tempSub.setText("gefühlt " + f1(num(CHILL)) + " °C\nTaupunkt " + f1(num(DEW)) + " °C");
 
         double w = num(WIND), g = num(GUST);
         String bft = state(BFT);
         windLabel.setText(bft.isEmpty() ? "WIND" : "WIND · " + bft + " BFT");
-        windVal.setText(big(Double.isNaN(w) ? "–" : String.valueOf(Math.round(w * 3.6)), "km/h", TXT));
+        windVal.setText(big(Double.isNaN(w) ? "–" : String.valueOf(Math.round(w * 3.6)), "km/h", vc));
+        windSub.setTextColor(sc);
         windSub.setText("Böen " + (Double.isNaN(g) ? "–" : String.valueOf(Math.round(g * 3.6))) + " km/h");
         windDir.setText(state(DIR_TXT));
+        windDir.setTextColor(sc);
+        arrow.setColor(grey ? TXT3 : BLUE);
         arrow.setDirection((float) num(DIR));
 
-        humVal.setText(big(f0(num(HUM)), "%", TXT));
+        humVal.setText(big(f0(num(HUM)), "%", vc));
+        humSub.setTextColor(sc);
         double ah = num(ABS_HUM);
         humSub.setText(Double.isNaN(ah) ? "" : "absolut " + f1(ah) + " g/m³");
 
-        boolean wet = "on".equals(state(WET));
+        boolean wet = !grey && "on".equals(state(WET));
         setTileColor(rainTile, wet ? TILE_WET : TILE);
         rainLabel.setTextColor(wet ? BLUE : TXT3);
-        rainVal.setText(big(f1(num(RAIN_DAY)), "mm", TXT));
+        rainVal.setText(big(f1(num(RAIN_DAY)), "mm", vc));
         rainSub.setText((wet ? "nass · " : "") + "Monat " + f1(num(RAIN_MONTH)) + " mm");
-        rainSub.setTextColor(wet ? BLUE : TXT2);
+        rainSub.setTextColor(wet ? BLUE : sc);
 
         double p = num(PRESS), pt = num(PRESS_TREND);
-        pressVal.setText(big(f0(p), "hPa", TXT));
+        pressVal.setText(big(f0(p), "hPa", vc));
         String delta = Double.isNaN(pt) ? "" : (pt > 0 ? "+" : "") + f1(pt) + " hPa in 3 Std.";
-        if (Double.isNaN(pt)) {
+        if (Double.isNaN(p)) {
             pressArrow.setText("");
-            pressSub.setTextColor(TXT2);
+            pressSub.setText("");
+        } else if (Double.isNaN(pt)) {
+            pressArrow.setText("");
+            pressSub.setTextColor(sc);
             pressSub.setText("Tendenz wird ermittelt");
+        } else if (grey) {
+            pressArrow.setText(pt >= 1.0 ? "↗" : pt <= -1.0 ? "↘" : "→");
+            pressArrow.setTextColor(TXT3);
+            pressSub.setTextColor(TXT3);
+            pressSub.setText((pt >= 1.0 ? "stieg" : pt <= -1.0 ? "fiel" : "gleichbleibend") + " · " + delta);
         } else if (pt >= 1.0) {
             pressArrow.setText("↗");
             pressArrow.setTextColor(GREEN);
@@ -366,19 +478,22 @@ public class MainActivity extends Activity implements SensorEventListener {
         sunRise.setText(localTime(attr(SUN, "next_rising")));
         sunSet.setText(localTime(attr(SUN, "next_setting")));
 
-        // Status: Verbindung und Stationsbatterie
-        long age = System.currentTimeMillis() - lastOk;
+        // Status: Verbindung, Station, Stationsbatterie
         double batt = num(BATT);
+        String since = "Werte von " + clockOrDate(dataTs);
         if (lastOk == 0 && lastError != null) {
             status.setTextColor(RED);
-            status.setText("Keine Verbindung: " + lastError);
+            status.setText("Keine Verbindung: " + lastError + (dataTs > 0 ? "\n" + since : ""));
         } else if (lastOk == 0) {
             status.setTextColor(TXT3);
-            status.setText("Verbinde …");
-        } else if (age > 3 * POLL_MS) {
+            status.setText(dataTs > 0 ? "Verbinde …\n" + since : "Verbinde …");
+        } else if (haDown) {
             status.setTextColor(RED);
-            status.setText("Keine Verbindung seit " + new SimpleDateFormat("HH:mm", Locale.GERMANY)
-                    .format(new Date(lastOk)) + (lastError != null ? " – " + lastError : ""));
+            status.setText("Keine Verbindung seit " + clockOrDate(lastOk)
+                    + (grey && dataTs > 0 ? "\n" + since : ""));
+        } else if (stationSilent) {
+            status.setTextColor(0xFFFDD663);
+            status.setText(dataTs > 0 ? "Wetterstation sendet nicht\n" + since : "Wetterstation sendet nicht");
         } else if (!Double.isNaN(batt) && batt < 20) {
             status.setTextColor(0xFFFDD663);
             status.setText("Wetterstation: Batterie " + f0(batt) + " %");
@@ -502,6 +617,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         date.setTextColor(TXT2);
         status = text(14, TXT3);
         status.setGravity(Gravity.CENTER);
+        status.setSingleLine(false);
+        status.setMaxLines(2);
         clock.addView(spacer());
         clock.addView(time);
         clock.addView(date);
