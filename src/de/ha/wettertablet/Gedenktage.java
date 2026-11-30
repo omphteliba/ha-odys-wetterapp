@@ -11,6 +11,7 @@ import java.util.Map;
  * CC BY-SA 4.0): bekannte deutsche Feste und Bräuche zuerst, dann freundliche Welttage.
  * Bewegliche Feste (Ostern, Buß- und Bettag …) fehlen bewusst.
  * Tage ohne passenden Eintrag bleiben leer.
+ * Biertage haben Vorrang – auch die mit wechselndem Datum ({@link #bierTag}).
  */
 final class Gedenktage {
     private Gedenktage() {}
@@ -113,11 +114,11 @@ final class Gedenktage {
             "04-04|",
             "04-05|Internationaler Tag des Gewissens",
             "04-06|Internationaler Tag des Sports",
-            "04-07|Weltgesundheitstag",
+            "04-07|Tag des Bieres (USA)",
             "04-08|",
             "04-09|",
             "04-10|Tag der Geschwister",
-            "04-11|",
+            "04-11|Gambrinustag",
             "04-12|Tag der bemannten Raumfahrt",
             "04-13|",
             "04-14|",
@@ -129,14 +130,14 @@ final class Gedenktage {
             "04-20|",
             "04-21|",
             "04-22|Tag der Erde",
-            "04-23|Welttag des Buches",
+            "04-23|Tag des Deutschen Bieres",
             "04-24|",
             "04-25|Tag des Baumes",
             "04-26|Tag des geistigen Eigentums",
             "04-27|",
             "04-28|",
             "04-29|Welttag des Tanzes",
-            "04-30|Walpurgisnacht",
+            "04-30|Walpurgisnacht · Schweizer Biertag",
             "05-01|Tag der Arbeit",
             "05-02|",
             "05-03|Tag der Pressefreiheit",
@@ -182,7 +183,7 @@ final class Gedenktage {
             "06-12|Welttag gegen Kinderarbeit",
             "06-13|",
             "06-14|Weltblutspendetag",
-            "06-15|",
+            "06-15|Tag des britischen Bieres",
             "06-16|",
             "06-17|",
             "06-18|Tag der nachhaltigen Gastronomie",
@@ -215,7 +216,7 @@ final class Gedenktage {
             "07-15|",
             "07-16|",
             "07-17|",
-            "07-18|",
+            "07-18|St.-Arnoldus-Tag (Brauer)",
             "07-19|",
             "07-20|",
             "07-21|",
@@ -287,7 +288,7 @@ final class Gedenktage {
             "09-25|",
             "09-26|Europäischer Tag der Sprachen",
             "09-27|Welttourismustag",
-            "09-28|",
+            "09-28|Trink-ein-Bier-Tag (USA)",
             "09-29|Michaelistag",
             "09-30|Internationaler Übersetzertag",
             "10-01|Tag der älteren Menschen",
@@ -360,7 +361,7 @@ final class Gedenktage {
             "12-07|",
             "12-08|Mariä Empfängnis",
             "12-09|",
-            "12-10|",
+            "12-10|Tag des Lagerbiers",
             "12-11|Welttag der Berge",
             "12-12|",
             "12-13|Luciatag",
@@ -395,9 +396,31 @@ final class Gedenktage {
 
     /** Text für heute, "" wenn nichts hinterlegt. */
     static String heute() {
-        Calendar c = Calendar.getInstance();
+        return fuer(Calendar.getInstance());
+    }
+
+    static String fuer(Calendar c) {
+        String bier = bierTag(c);
+        if (bier != null) return bier;
         String k = String.format(Locale.US, "%02d-%02d", c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
         String s = MAP.get(k);
         return s == null ? "" : s;
+    }
+
+    /** Biertage mit wechselndem Datum, null = keiner. */
+    static String bierTag(Calendar c) {
+        int m = c.get(Calendar.MONTH), d = c.get(Calendar.DAY_OF_MONTH), wd = c.get(Calendar.DAY_OF_WEEK);
+        boolean ersteWoche = d <= 7;
+        if (m == Calendar.AUGUST && ersteWoche && wd == Calendar.THURSDAY) return "IPA-Tag";
+        if (m == Calendar.AUGUST && ersteWoche && wd == Calendar.FRIDAY) return "Internationaler Tag des Bieres";
+        if (m == Calendar.NOVEMBER && ersteWoche && wd == Calendar.THURSDAY) return "Internationaler Stout-Tag";
+        // Oktoberfest: Anstich am Samstag 15 Tage vor dem ersten Oktober-Sonntag
+        Calendar so = (Calendar) c.clone();
+        so.set(Calendar.MONTH, Calendar.OCTOBER);
+        so.set(Calendar.DAY_OF_MONTH, 1);
+        while (so.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY) so.add(Calendar.DAY_OF_MONTH, 1);
+        so.add(Calendar.DAY_OF_MONTH, -15);
+        if (m == so.get(Calendar.MONTH) && d == so.get(Calendar.DAY_OF_MONTH)) return "O’zapft is! Oktoberfest-Anstich";
+        return null;
     }
 }

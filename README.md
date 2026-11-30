@@ -22,6 +22,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   [`Gedenktage.java`](src/de/ha/wettertablet/Gedenktage.java) hinterlegt – ausgewählt aus
   Wikipedia ([Liste von Gedenk- und Aktionstagen](https://de.wikipedia.org/wiki/Liste_von_Gedenk-_und_Aktionstagen)
   und die Tagesartikel, CC BY-SA 4.0). Bewegliche Feste fehlen; an den übrigen Tagen bleibt die Zeile leer.
+  Biertage haben Vorrang, auch die mit wechselndem Datum (IPA-Tag, Internationaler Tag des
+  Bieres, Stout-Tag, Oktoberfest-Anstich).
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)
 - Ausfallsicher: Fällt die Station oder Home Assistant aus, bleiben die letzten gültigen
