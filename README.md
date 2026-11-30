@@ -15,8 +15,9 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   Sonnenzeiten nur klein in einer schmalen Seitenspalte
 - Luftdruck als größte Kachel, mit farbigem Tendenzpfeil (steigt / fällt / gleichbleibend
   über 3 Stunden)
-- Temperatur mit gefühlter Temperatur (Windchill) und Taupunkt
-- Wind (Geschwindigkeit, Böen, Richtungspfeil, Beaufort), Regen (heute/Monat, Kachel
+- Temperatur mit gefühlter Temperatur (Windchill), Taupunkt und Tageshöchst-/-tiefstwert
+  (aus dem HA-Verlauf seit Mitternacht, alle 10 min)
+- Wind (Geschwindigkeit, Böen, stärkste Böe heute, Richtungspfeil, Beaufort), Regen (heute/Monat, Kachel
   färbt sich bei Nässe), Luftfeuchte (relativ und absolut)
 - Unter dem Datum ein Gedenk- oder Aktionstag (z. B. „Siebenschläfertag“,
   „Welttag der Meteorologie“, „Martinstag“) an rund 150 Tagen im Jahr, fest in
@@ -26,6 +27,7 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   Biertage haben Vorrang, auch die mit wechselndem Datum (IPA-Tag, Internationaler Tag des
   Bieres, Stout-Tag).
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
+- UV-Index ab Stufe 3 („UV-Index 6 · hoch“, farbig nach WHO-Skala), sonst ausgeblendet
 - Mondphase als gezeichnete Scheibe mit Text („abnehmender Mond“, „Vollmond in 3 Tagen“,
   „Heute Vollmond“), offline berechnet nach Meeus – auf wenige Minuten genau
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)

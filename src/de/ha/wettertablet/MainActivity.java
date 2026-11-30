@@ -66,12 +66,15 @@ public class MainActivity extends Activity implements SensorEventListener {
     static final String PRESS = "sensor.luftdruck_meereshohe_garagendach";
     static final String PRESS_TREND = "sensor.luftdruck_tendenz_3h_garagendach";
     static final String BATT = P + "batterie";
+    static final String UV = P + "uv_index";
     static final String SUN = "sun.sun";
 
     private static final String[] ENTITIES = {
             TEMP, DEW, CHILL, WIND, GUST, DIR, DIR_TXT, BFT, HUM, ABS_HUM,
-            RAIN_DAY, RAIN_MONTH, WET, PRESS, PRESS_TREND, BATT, SUN
+            RAIN_DAY, RAIN_MONTH, WET, PRESS, PRESS_TREND, BATT, UV, SUN
     };
+    /** Tageswerte (Höchst/Tiefst, stärkste Böe) so oft aus dem HA-Verlauf holen. */
+    private static final long HIST_MS = 10 * 60_000L;
 
     private static final int BG = 0xFF111214;
     private static final int TILE = 0xFF1C1F26;
@@ -129,6 +132,12 @@ public class MainActivity extends Activity implements SensorEventListener {
     /** Gedenk-/Aktions-/Namenstag unter dem Datum. */
     private TextView gedenk;
     private MoonView moon;
+    private TextView uvText;
+    private TextView tempRange;
+    /** Tageswerte seit Mitternacht (NaN = unbekannt) und für welchen Tag sie gelten. */
+    private volatile double dayMax = Double.NaN, dayMin = Double.NaN, dayGust = Double.NaN;
+    private volatile String histDay = "";
+    private volatile long lastHist = 0;
     private TextView moonText;
 
     private final Runnable poll = new Runnable() {
@@ -278,6 +287,8 @@ public class MainActivity extends Activity implements SensorEventListener {
                 lastReport = now;
                 reporter.report(lux);
             }
+            String today = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(now));
+            if (!today.equals(histDay) || now - lastHist > HIST_MS) fetchDayStats(today, now);
         }
         if (Config.btProxy(this)) BtProxy.get(this).reportNetwork(ok);
         final boolean fOk = ok;
@@ -285,6 +296,52 @@ public class MainActivity extends Activity implements SensorEventListener {
             render();
             if (running) ui.postDelayed(poll, fOk ? POLL_MS : RETRY_MS);
         });
+    }
+
+    /** Höchst-/Tiefsttemperatur und stärkste Böe seit Mitternacht aus /api/history. */
+    private void fetchDayStats(String today, long now) {
+        try {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.set(java.util.Calendar.HOUR_OF_DAY, 0);
+            c.set(java.util.Calendar.MINUTE, 0);
+            c.set(java.util.Calendar.SECOND, 0);
+            c.set(java.util.Calendar.MILLISECOND, 0);
+            SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String start = iso.format(c.getTime()) + "%2B00:00";
+            org.json.JSONArray all = new org.json.JSONArray(httpGet("/api/history/period/" + start
+                    + "?filter_entity_id=" + TEMP + "," + GUST + "&minimal_response&no_attributes"));
+            double max = Double.NaN, min = Double.NaN, gust = Double.NaN;
+            for (int i = 0; i < all.length(); i++) {
+                org.json.JSONArray l = all.getJSONArray(i);
+                if (l.length() == 0) continue;
+                String id = l.getJSONObject(0).optString("entity_id");
+                for (int j = 0; j < l.length(); j++) {
+                    double v;
+                    try {
+                        v = Double.parseDouble(l.getJSONObject(j).optString("state"));
+                    } catch (NumberFormatException e) {
+                        continue;   // unavailable/unknown
+                    }
+                    if (TEMP.equals(id)) {
+                        max = Double.isNaN(max) ? v : Math.max(max, v);
+                        min = Double.isNaN(min) ? v : Math.min(min, v);
+                    } else if (GUST.equals(id)) {
+                        gust = Double.isNaN(gust) ? v : Math.max(gust, v);
+                    }
+                }
+            }
+            dayMax = max;
+            dayMin = min;
+            dayGust = gust;
+            histDay = today;
+            lastHist = now;
+        } catch (Exception e) {
+            // Tageswerte sind Beiwerk: beim nächsten Abruf erneut versuchen, alte Werte nur am selben Tag behalten
+            if (!today.equals(histDay)) {
+                dayMax = dayMin = dayGust = Double.NaN;
+            }
+        }
     }
 
     private SharedPreferences cachePrefs() {
@@ -422,6 +479,14 @@ public class MainActivity extends Activity implements SensorEventListener {
         double t = num(TEMP);
         tempVal.setText(big(f1(t), "°C", grey ? TXT3 : tempColor(t)));
         tempSub.setTextColor(sc);
+        // laufende Werte einbeziehen, damit Höchst/Tiefst nie hinter dem aktuellen Wert zurückliegen
+        double hi = dayMax, lo = dayMin;
+        if (!Double.isNaN(t) && !grey) {
+            hi = Double.isNaN(hi) ? t : Math.max(hi, t);
+            lo = Double.isNaN(lo) ? t : Math.min(lo, t);
+        }
+        tempRange.setText(Double.isNaN(hi) || hideValues ? "" : "↑ " + f1(hi) + "°\n↓ " + f1(lo) + "°");
+        tempRange.setTextColor(sc);
         tempSub.setText("gefühlt " + f1(num(CHILL)) + " °C\nTaupunkt " + f1(num(DEW)) + " °C");
 
         double w = num(WIND), g = num(GUST);
@@ -429,7 +494,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         windLabel.setText(bft.isEmpty() ? "WIND" : "WIND · " + bft + " BFT");
         windVal.setText(big(Double.isNaN(w) ? "–" : String.valueOf(Math.round(w * 3.6)), "km/h", vc));
         windSub.setTextColor(sc);
-        windSub.setText("Böen " + (Double.isNaN(g) ? "–" : String.valueOf(Math.round(g * 3.6))) + " km/h");
+        double gMax = dayGust;
+        if (!Double.isNaN(g) && !grey) gMax = Double.isNaN(gMax) ? g : Math.max(gMax, g);
+        windSub.setText("Böen " + (Double.isNaN(g) ? "–" : String.valueOf(Math.round(g * 3.6))) + " km/h"
+                + (Double.isNaN(gMax) || hideValues ? "" : "\nheute max. " + Math.round(gMax * 3.6) + " km/h"));
         windDir.setText(state(DIR_TXT));
         windDir.setTextColor(sc);
         arrow.setColor(grey ? TXT3 : BLUE);
@@ -482,6 +550,18 @@ public class MainActivity extends Activity implements SensorEventListener {
         String gd = Gedenktage.heute();
         if (!gd.equals(gedenk.getText().toString())) gedenk.setText(gd);
         gedenk.setVisibility(gd.isEmpty() ? View.GONE : View.VISIBLE);
+
+        double uv = num(UV);
+        if (!grey && !Double.isNaN(uv) && uv >= 3) {
+            long u = Math.round(uv);
+            String stufe = u >= 11 ? "extrem" : u >= 8 ? "sehr hoch" : u >= 6 ? "hoch" : "mittel";
+            int farbe = u >= 11 ? 0xFFC58AF9 : u >= 8 ? RED : u >= 6 ? SUN_ORANGE : SUN_YELLOW;
+            uvText.setText("UV-Index " + u + " · " + stufe);
+            uvText.setTextColor(farbe);
+            uvText.setVisibility(View.VISIBLE);
+        } else {
+            uvText.setVisibility(View.GONE);
+        }
 
         moon.setPhase(Mond.alter(System.currentTimeMillis()));
         String mt = Mond.text(java.util.Calendar.getInstance());
@@ -639,6 +719,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         left.addView(time);
         left.addView(date);
         left.addView(gedenk);
+        uvText = text(17, SUN_YELLOW);
+        uvText.setPadding(0, dp(6), 0, 0);
+        uvText.setVisibility(View.GONE);
+        left.addView(uvText);
         left.addView(spacer());
         LinearLayout moonRow = new LinearLayout(this);
         moonRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -692,7 +776,22 @@ public class MainActivity extends Activity implements SensorEventListener {
         tempSub = text(17, TXT2);
         tempSub.setSingleLine(false);
         tempSub.setLineSpacing(dp(3), 1f);
-        row1.addView(valueTile(label("TEMPERATUR"), tempVal, tempSub), weight(1f, true));
+        tempRange = text(17, TXT2);
+        tempRange.setSingleLine(false);
+        tempRange.setLineSpacing(dp(4), 1f);
+        tempRange.setPadding(dp(14), 0, 0, 0);
+        LinearLayout tempLine = new LinearLayout(this);
+        tempLine.setOrientation(LinearLayout.HORIZONTAL);
+        tempLine.setGravity(Gravity.CENTER_VERTICAL);
+        tempLine.addView(tempVal);
+        tempLine.addView(tempRange);
+        LinearLayout tempTile = tile();
+        tempTile.addView(label("TEMPERATUR"));
+        tempTile.addView(spacer());
+        tempTile.addView(tempLine);
+        tempTile.addView(spacer());
+        tempTile.addView(tempSub);
+        row1.addView(tempTile, weight(1f, true));
 
         LinearLayout row2 = new LinearLayout(this);
         row2.setOrientation(LinearLayout.HORIZONTAL);
@@ -705,6 +804,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         windLabel = label("WIND");
         windVal = text(46, TXT);
         windSub = text(16, TXT2);
+        windSub.setSingleLine(false);
         LinearLayout windText = valueTile(windLabel, windVal, windSub);
         windText.setBackground(null);
         windText.setPadding(dp(14), dp(10), 0, dp(10));
