@@ -601,56 +601,49 @@ public class MainActivity extends Activity implements SensorEventListener {
         root.setBackgroundColor(BG);
         root.setPadding(dp(4), dp(4), dp(4), dp(4));
 
-        // ---- linke Spalte: Uhr, Sonne
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(330), LinearLayout.LayoutParams.MATCH_PARENT);
+        // ---- linke Spalte (schmal, Nebeninfos): Uhr, Datum, Gedenktag, Sonne, Status
+        LinearLayout left = tile();
+        left.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(dp(276), LinearLayout.LayoutParams.MATCH_PARENT);
+        leftLp.setMargins(dp(4), dp(4), dp(4), dp(4));
         root.addView(left, leftLp);
 
-        LinearLayout clock = tile();
-        clock.setGravity(Gravity.CENTER_HORIZONTAL);
         TextClock time = new TextClock(this);
         time.setFormat24Hour("HH:mm");
         time.setFormat12Hour("HH:mm");
-        time.setTextSize(92);
-        time.setTextColor(TXT);
+        time.setTextSize(48);
+        time.setTextColor(TXT2);
         time.setIncludeFontPadding(false);
         time.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         TextClock date = new TextClock(this);
         date.setFormat24Hour("EEEE, d. MMMM");
         date.setFormat12Hour("EEEE, d. MMMM");
-        date.setTextSize(20);
+        date.setTextSize(18);
         date.setTextColor(TXT2);
-        gedenk = text(17, 0xFFE6C687);
+        gedenk = text(15, 0xFFE6C687);
         gedenk.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        gedenk.setPadding(0, dp(8), 0, 0);
+        gedenk.setPadding(0, dp(6), 0, 0);
         status = text(14, TXT3);
         status.setGravity(Gravity.CENTER);
         status.setSingleLine(false);
         status.setMaxLines(2);
-        clock.addView(spacer());
-        clock.addView(time);
-        clock.addView(date);
-        clock.addView(gedenk);
-        clock.addView(spacer());
-        clock.addView(status);
-        clock.setOnLongClickListener(v -> {
+        sunRise = text(25, TXT);
+        sunSet = text(25, TXT);
+
+        left.addView(time);
+        left.addView(date);
+        left.addView(gedenk);
+        left.addView(spacer());
+        left.addView(sunRow(true, "Aufgang", sunRise));
+        View gap = new View(this);
+        left.addView(gap, new LinearLayout.LayoutParams(1, dp(14)));
+        left.addView(sunRow(false, "Untergang", sunSet));
+        left.addView(spacer());
+        left.addView(status);
+        left.setOnLongClickListener(v -> {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;
         });
-        left.addView(clock, weight(1.3f, false));
-
-        // Sonne: Symbol + Wort + Uhrzeit, je eine Zeile
-        LinearLayout sun = tile();
-        sun.setGravity(Gravity.CENTER_VERTICAL);
-        sunRise = text(32, TXT);
-        sunSet = text(32, TXT);
-        sun.addView(spacer());
-        sun.addView(sunRow(true, "Aufgang", sunRise));
-        sun.addView(spacer());
-        sun.addView(sunRow(false, "Untergang", sunSet));
-        sun.addView(spacer());
-        left.addView(sun, weight(1f, false));
 
         // ---- rechte Seite: oben Luftdruck (groß) + Temperatur, unten Wind, Regen, Feuchte
         LinearLayout right = new LinearLayout(this);
@@ -667,8 +660,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         LinearLayout pressLine = new LinearLayout(this);
         pressLine.setOrientation(LinearLayout.HORIZONTAL);
         pressLine.setGravity(Gravity.CENTER_VERTICAL);
-        pressVal = text(64, TXT);
-        pressArrow = text(56, TXT3);
+        pressVal = text(80, TXT);
+        pressArrow = text(64, TXT3);
         pressArrow.setPadding(dp(14), 0, 0, 0);
         pressLine.addView(pressVal);
         pressLine.addView(pressArrow);
@@ -678,7 +671,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         press.addView(pressSub);
         row1.addView(press, weight(1.3f, true));
 
-        tempVal = text(50, TXT);
+        tempVal = text(60, TXT);
         tempSub = text(17, TXT2);
         tempSub.setSingleLine(false);
         tempSub.setLineSpacing(dp(3), 1f);
@@ -693,7 +686,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         windTile.setOrientation(LinearLayout.HORIZONTAL);
         windTile.setPadding(0, 0, 0, 0);
         windLabel = label("WIND");
-        windVal = text(40, TXT);
+        windVal = text(46, TXT);
         windSub = text(16, TXT2);
         LinearLayout windText = valueTile(windLabel, windVal, windSub);
         windText.setBackground(null);
@@ -712,12 +705,12 @@ public class MainActivity extends Activity implements SensorEventListener {
         row2.addView(windTile, weight(1.15f, true));
 
         rainLabel = label("REGEN HEUTE");
-        rainVal = text(40, TXT);
+        rainVal = text(46, TXT);
         rainSub = text(16, TXT2);
         rainTile = valueTile(rainLabel, rainVal, rainSub);
         row2.addView(rainTile, weight(1f, true));
 
-        humVal = text(40, TXT);
+        humVal = text(46, TXT);
         humSub = text(16, TXT2);
         row2.addView(valueTile(label("LUFTFEUCHTE"), humVal, humSub), weight(1f, true));
 

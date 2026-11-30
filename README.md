@@ -11,7 +11,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 
 ## Funktionen
 
-- Auf gute Lesbarkeit für ältere Menschen ausgelegt: große Uhr, wenige große Werte
+- Auf gute Lesbarkeit für ältere Menschen ausgelegt: wenige große Werte; Uhr, Datum und
+  Sonnenzeiten nur klein in einer schmalen Seitenspalte
 - Luftdruck als größte Kachel, mit farbigem Tendenzpfeil (steigt / fällt / gleichbleibend
   über 3 Stunden)
 - Temperatur mit gefühlter Temperatur (Windchill) und Taupunkt
