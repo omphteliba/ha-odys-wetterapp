@@ -20,6 +20,11 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 - Sonnenauf- und -untergang mit gezeichnetem Symbol und ausgeschriebenem Wort
 - Statuszeile (Verbindungsfehler, schwache Batterie der Station)
 - Aktualisierung alle 30 s, bei Fehlern schneller Neuversuch
+- Meldet das Tablet selbst an Home Assistant – über die `mobile_app`-Schnittstelle wie die
+  offizielle Companion-App. In HA erscheint ein Gerät „Wetter-Tablet“ mit Akkustand,
+  Ladezustand, Raumhelligkeit (Lichtsensor), WLAN-Signal und „Letzte Meldung“
+  (einmal pro Minute; bleibt sie aus, ist das Tablet offline). Darüber lassen sich in HA
+  Warnungen bauen, z. B. „Netzteil abgezogen“ oder „Tablet seit 10 min still“.
 - Sensortest in den Einstellungen („Sensoren testen“): zeigt, welche der vom Tablet
   gemeldeten Sensoren wirklich Werte liefern
 - Fest im Querformat, Vollbild ohne System-Leisten

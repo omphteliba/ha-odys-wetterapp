@@ -5,6 +5,10 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,7 +45,7 @@ import java.util.concurrent.Executors;
  * Holt die Werte per REST-API (/api/states/<entity>) alle 30 s.
  * Langer Druck auf die Uhr öffnet die Einstellungen.
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
     private static final String P = "sensor.garagendach_sbws_90cm_6e88_";
     static final String TEMP = P + "temperatur";
     static final String DEW = P + "taupunkt";
@@ -80,11 +84,16 @@ public class MainActivity extends Activity {
 
     private static final long POLL_MS = 30_000;
     private static final long RETRY_MS = 8_000;
+    /** Tablet-Sensoren (Akku, Licht, WLAN) an HA melden. */
+    private static final long REPORT_MS = 60_000;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Map<String, JSONObject> states = new ConcurrentHashMap<>();
-    private volatile long lastOk = 0;
+    private volatile long lastOk = 0, lastReport = 0;
+    private volatile float lux = Float.NaN;
+    private HaReporter reporter;
+    private SensorManager sensors;
     private volatile String lastError = null;
     private boolean running = false;
     private float density;
@@ -117,6 +126,8 @@ public class MainActivity extends Activity {
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         density = getResources().getDisplayMetrics().density;
+        reporter = new HaReporter(this);
+        sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
         setContentView(buildUi());
     }
 
@@ -130,6 +141,8 @@ public class MainActivity extends Activity {
             return;
         }
         running = true;
+        Sensor light = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+        if (light != null) sensors.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL);
         ui.removeCallbacks(poll);
         ui.post(poll);
     }
@@ -139,6 +152,16 @@ public class MainActivity extends Activity {
         super.onPause();
         running = false;
         ui.removeCallbacks(poll);
+        if (sensors != null) sensors.unregisterListener(this);
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent e) {
+        if (e.sensor.getType() == Sensor.TYPE_LIGHT) lux = e.values[0];
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
     @Override
@@ -204,6 +227,10 @@ public class MainActivity extends Activity {
         if (ok) {
             lastOk = now;
             lastError = null;
+            if (now - lastReport > REPORT_MS) {
+                lastReport = now;
+                reporter.report(lux);
+            }
         }
         final boolean fOk = ok;
         ui.post(() -> {
