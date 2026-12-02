@@ -94,11 +94,24 @@ public class SettingsActivity extends Activity {
         row2.addView(button("Bluetooth testen (stört WLAN)", () ->
                 startActivity(new Intent(this, BleTestActivity.class))));
 
-        l.addView(button(Config.lightTheme(this) ? "Design: hell (Creme) → auf dunkel umstellen"
-                : "Design: dunkel → auf hell (Creme) umstellen", () -> {
-            Config.setLightTheme(this, !Config.lightTheme(this));
-            finish();
-        }));
+        TextView themeInfo = new TextView(this);
+        themeInfo.setText("Design:");
+        themeInfo.setPadding(0, pad, 0, 0);
+        l.addView(themeInfo);
+        LinearLayout themes = new LinearLayout(this);
+        themes.setOrientation(LinearLayout.HORIZONTAL);
+        l.addView(themes);
+        String cur = Config.themeMode(this);
+        String[][] modes = {
+                {Config.THEME_AUTO, "Automatisch (tags hell, nachts dunkel)"},
+                {Config.THEME_LIGHT, "Hell (Creme)"},
+                {Config.THEME_DARK, "Dunkel"}};
+        for (String[] m : modes) {
+            themes.addView(button((m[0].equals(cur) ? "✓ " : "") + m[1], () -> {
+                Config.setThemeMode(this, m[0]);
+                finish();
+            }));
+        }
 
         TextView proxyInfo = new TextView(this);
         proxyInfo.setText("Bluetooth-Proxy für Home Assistant / Bermuda: "

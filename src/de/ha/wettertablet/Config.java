@@ -46,13 +46,18 @@ final class Config {
         prefs(c).edit().putBoolean("bt_proxy", on).commit();
     }
 
-    /** Helles Design (Creme) statt dunkel. */
-    static boolean lightTheme(Context c) {
-        return prefs(c).getBoolean("light_theme", false);
+    static final String THEME_DARK = "dark", THEME_LIGHT = "light", THEME_AUTO = "auto";
+
+    /** Design: dunkel, hell (Creme) oder automatisch (tags hell, nachts dunkel). */
+    static String themeMode(Context c) {
+        SharedPreferences p = prefs(c);
+        if (p.contains("theme")) return p.getString("theme", THEME_DARK);
+        // frühere Einstellung (nur hell/dunkel) übernehmen
+        return p.getBoolean("light_theme", false) ? THEME_LIGHT : THEME_DARK;
     }
 
-    static void setLightTheme(Context c, boolean on) {
-        prefs(c).edit().putBoolean("light_theme", on).apply();
+    static void setThemeMode(Context c, String mode) {
+        prefs(c).edit().putString("theme", mode).apply();
     }
 
     /** Liest /sdcard/Download/ha_token.txt, speichert das Token und löscht die Datei. */

@@ -85,23 +85,24 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private static void applyTheme(boolean light) {
         if (light) {
-            // helles Creme, kein Weiß; Schrift warm dunkelbraun
+            // helles Creme, kein Weiß; Schrift warm dunkelbraun.
+            // Alle Textfarben ≥ 4,5:1, Grafik ≥ 3:1 auf den Kacheln (WCAG 2.1 AA)
             BG = 0xFFE6DCC6;
             TILE = 0xFFF7F0DF;
             TILE_WET = 0xFFDDE8F0;
             TXT = 0xFF2B2620;
-            TXT2 = 0xFF574F44;
-            TXT3 = 0xFF8A8072;
+            TXT2 = 0xFF4A4339;
+            TXT3 = 0xFF6B6256;
             BLUE = 0xFF1F63B5;
             RED = 0xFFB83227;
-            GREEN = 0xFF2C7D4F;
-            SUN_YELLOW = 0xFFC99200;
-            SUN_ORANGE = 0xFFCF5F1A;
-            GOLD = 0xFF8F6A12;
-            WARN = 0xFFA66F00;
+            GREEN = 0xFF23663D;
+            SUN_YELLOW = 0xFF7F6000;
+            SUN_ORANGE = 0xFFA84810;
+            GOLD = 0xFF765710;
+            WARN = 0xFF855800;
             VIOLET = 0xFF7440B8;
-            MOON_DARK = 0xFFD8CDB5;
-            MOON_LIT = 0xFFE3B53C;
+            MOON_DARK = 0xFF5E5547;
+            MOON_LIT = 0xFFE0B040;
             TEMP_COLORS = new int[]{0xFF1F63B5, 0xFF0A7F94, 0xFF2C7D4F, 0xFFB07A00, 0xFFB83227};
         } else {
             BG = 0xFF111214;
@@ -118,7 +119,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             GOLD = 0xFFE6C687;
             WARN = 0xFFFDD663;
             VIOLET = 0xFFC58AF9;
-            MOON_DARK = 0xFF3A3F4A;
+            MOON_DARK = 0xFF6A7180;
             MOON_LIT = 0xFFF1EBD0;
             TEMP_COLORS = new int[]{0xFF8AB4F8, 0xFF78D9EC, 0xFF81C995, 0xFFFDD663, 0xFFF28B82};
         }
@@ -194,14 +195,35 @@ public class MainActivity extends Activity implements SensorEventListener {
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         density = getResources().getDisplayMetrics().density;
-        themeLight = Config.lightTheme(this);
-        applyTheme(themeLight);
         reporter = new HaReporter(this);
         loadCache();
         // Bluetooth-Proxy für HA/Bermuda (pausiert sich selbst, wenn das WLAN leidet)
         if (Config.btProxy(this)) BtProxy.get(this).start();
         sensors = (SensorManager) getSystemService(SENSOR_SERVICE);
+        themeLight = wantLight();
+        applyTheme(themeLight);
         setContentView(buildUi());
+    }
+
+    /** Soll gerade das helle Design gelten? Automatik: hell, solange die Sonne über dem Horizont ist. */
+    private boolean wantLight() {
+        String m = Config.themeMode(this);
+        if (Config.THEME_LIGHT.equals(m)) return true;
+        if (Config.THEME_DARK.equals(m)) return false;
+        String sun = state(SUN);
+        if ("above_horizon".equals(sun)) return true;
+        if ("below_horizon".equals(sun)) return false;
+        return themeLight;   // Sonnenstand noch unbekannt → nicht wechseln
+    }
+
+    /** Oberfläche mit den Farben des gewünschten Designs neu aufbauen, falls nötig. */
+    private void switchThemeIfNeeded() {
+        boolean want = wantLight();
+        if (want == themeLight) return;
+        themeLight = want;
+        applyTheme(themeLight);
+        setContentView(buildUi());
+        hideSystemUi();
     }
 
     @Override
@@ -213,12 +235,8 @@ public class MainActivity extends Activity implements SensorEventListener {
             startActivity(new Intent(this, SettingsActivity.class));
             return;
         }
-        if (Config.lightTheme(this) != themeLight) {
-            // Design in den Einstellungen gewechselt → Oberfläche mit neuen Farben neu aufbauen
-            themeLight = !themeLight;
-            applyTheme(themeLight);
-            setContentView(buildUi());
-        }
+        // Design evtl. in den Einstellungen gewechselt
+        switchThemeIfNeeded();
         running = true;
         Sensor light = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (light != null) sensors.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL);
@@ -509,6 +527,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     private void render() {
+        switchThemeIfNeeded();   // Automatik: bei Sonnenauf-/-untergang umschalten
         long now = System.currentTimeMillis();
         long dataTs = stationTime();
         long haAge = now - lastOk;
@@ -720,7 +739,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(new SunIconView(this, rising, rising ? SUN_YELLOW : SUN_ORANGE),
+        SunIconView icon = new SunIconView(this, rising, rising ? SUN_YELLOW : SUN_ORANGE);
+        icon.setContentDescription(rising ? "Sonnenaufgang" : "Sonnenuntergang");
+        r.addView(icon,
                 new LinearLayout.LayoutParams(dp(52), dp(44)));
         TextView n = text(18, TXT3);
         n.setText(name);
@@ -755,10 +776,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         date.setFormat12Hour("EEEE, d. MMMM");
         date.setTextSize(18);
         date.setTextColor(TXT2);
-        gedenk = text(15, GOLD);
+        gedenk = text(16, GOLD);
         gedenk.setEllipsize(android.text.TextUtils.TruncateAt.END);
         gedenk.setPadding(0, dp(6), 0, 0);
-        status = text(14, TXT3);
+        status = text(16, TXT3);
         status.setGravity(Gravity.CENTER);
         status.setSingleLine(false);
         status.setMaxLines(2);
@@ -778,6 +799,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         moonRow.setGravity(Gravity.CENTER_VERTICAL);
         moon = new MoonView(this);
         moon.setColors(MOON_DARK, MOON_LIT);
+        moon.setContentDescription("Mondphase");
         moonRow.addView(moon, new LinearLayout.LayoutParams(dp(52), dp(40)));
         moonText = text(18, TXT2);
         moonText.setPadding(dp(12), 0, 0, 0);
@@ -864,6 +886,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         windRose.setGravity(Gravity.CENTER);
         windRose.setPadding(0, dp(8), dp(8), dp(8));
         arrow = new ArrowView(this);
+        arrow.setContentDescription("Windrichtung");
         windRose.addView(arrow, new LinearLayout.LayoutParams(dp(52), dp(52)));
         windDir = text(17, TXT2);
         windDir.setGravity(Gravity.CENTER);

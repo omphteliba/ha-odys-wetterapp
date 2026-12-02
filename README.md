@@ -61,8 +61,12 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   daher kaum etwas bei – auf Tablets mit getrennten Funkchips sollte er gut laufen.
 - Sensor- und Bluetooth-Test in den Einstellungen: zeigen, welche der vom Tablet
   gemeldeten Sensoren wirklich Werte liefern bzw. wie gut Bluetooth empfängt
-- Zwei Designs: dunkel (Standard) und hell in Creme mit dunkelbrauner Schrift – umschalten in
-  den Einstellungen
+- Drei Design-Einstellungen: dunkel, hell in Creme (kein Weiß, dunkelbraune Schrift) oder
+  automatisch – tags hell, nachts dunkel (nach `sun.sun`). Umschalten in den Einstellungen
+- Barrierearm: Alle Texte erreichen in beiden Designs mindestens 4,5:1 Kontrast, große Werte und
+  Symbole mindestens 3:1 (WCAG 2.1 AA) – prüfbar mit `python tools/kontrast.py`. Informationen
+  hängen nie nur an der Farbe (Pfeil + Text beim Luftdruck, „nass“ beim Regen, Stufe beim UV-Index);
+  kleinste Schrift 16 sp; Symbole haben Beschreibungen für Vorlese-Software
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
