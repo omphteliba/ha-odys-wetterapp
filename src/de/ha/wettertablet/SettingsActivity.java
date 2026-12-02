@@ -94,6 +94,12 @@ public class SettingsActivity extends Activity {
         row2.addView(button("Bluetooth testen (stört WLAN)", () ->
                 startActivity(new Intent(this, BleTestActivity.class))));
 
+        l.addView(button(Config.lightTheme(this) ? "Design: hell (Creme) → auf dunkel umstellen"
+                : "Design: dunkel → auf hell (Creme) umstellen", () -> {
+            Config.setLightTheme(this, !Config.lightTheme(this));
+            finish();
+        }));
+
         TextView proxyInfo = new TextView(this);
         proxyInfo.setText("Bluetooth-Proxy für Home Assistant / Bermuda: "
                 + (Config.btProxy(this) ? "AN" : "AUS")

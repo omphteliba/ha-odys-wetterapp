@@ -46,6 +46,15 @@ final class Config {
         prefs(c).edit().putBoolean("bt_proxy", on).commit();
     }
 
+    /** Helles Design (Creme) statt dunkel. */
+    static boolean lightTheme(Context c) {
+        return prefs(c).getBoolean("light_theme", false);
+    }
+
+    static void setLightTheme(Context c, boolean on) {
+        prefs(c).edit().putBoolean("light_theme", on).apply();
+    }
+
     /** Liest /sdcard/Download/ha_token.txt, speichert das Token und löscht die Datei. */
     static boolean importTokenFile(Context c) {
         File f = new File(Environment.getExternalStorageDirectory(), TOKEN_FILE);

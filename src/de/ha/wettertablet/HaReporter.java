@@ -32,7 +32,7 @@ import java.util.TimeZone;
  */
 final class HaReporter {
     private static final String TAG = "HaReporter";
-    private static final String APP_VERSION = "2.3";
+    private static final String APP_VERSION = "2.4";
 
     private final Context ctx;
     private boolean sensorsRegistered = false;

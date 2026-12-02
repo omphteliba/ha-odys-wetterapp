@@ -76,17 +76,53 @@ public class MainActivity extends Activity implements SensorEventListener {
     /** Tageswerte (Höchst/Tiefst, stärkste Böe) so oft aus dem HA-Verlauf holen. */
     private static final long HIST_MS = 10 * 60_000L;
 
-    private static final int BG = 0xFF111214;
-    private static final int TILE = 0xFF1C1F26;
-    private static final int TILE_WET = 0xFF1A2A40;
-    private static final int TXT = 0xFFE8EAED;
-    private static final int TXT2 = 0xFFBDC1C6;
-    private static final int TXT3 = 0xFF9AA0A6;
-    private static final int BLUE = 0xFF8AB4F8;
-    private static final int RED = 0xFFF28B82;
-    private static final int GREEN = 0xFF81C995;
-    private static final int SUN_YELLOW = 0xFFFDD663;
-    private static final int SUN_ORANGE = 0xFFF29B5A;
+    // Farben – je nach Design (dunkel / hell-creme) gesetzt in applyTheme()
+    private static int BG, TILE, TILE_WET, TXT, TXT2, TXT3, BLUE, RED, GREEN, SUN_YELLOW, SUN_ORANGE;
+    private static int GOLD, WARN, VIOLET, MOON_DARK, MOON_LIT;
+    private static int[] TEMP_COLORS;
+    /** Design, mit dem die Oberfläche gebaut wurde. */
+    private boolean themeLight;
+
+    private static void applyTheme(boolean light) {
+        if (light) {
+            // helles Creme, kein Weiß; Schrift warm dunkelbraun
+            BG = 0xFFE6DCC6;
+            TILE = 0xFFF7F0DF;
+            TILE_WET = 0xFFDDE8F0;
+            TXT = 0xFF2B2620;
+            TXT2 = 0xFF574F44;
+            TXT3 = 0xFF8A8072;
+            BLUE = 0xFF1F63B5;
+            RED = 0xFFB83227;
+            GREEN = 0xFF2C7D4F;
+            SUN_YELLOW = 0xFFC99200;
+            SUN_ORANGE = 0xFFCF5F1A;
+            GOLD = 0xFF8F6A12;
+            WARN = 0xFFA66F00;
+            VIOLET = 0xFF7440B8;
+            MOON_DARK = 0xFFD8CDB5;
+            MOON_LIT = 0xFFE3B53C;
+            TEMP_COLORS = new int[]{0xFF1F63B5, 0xFF0A7F94, 0xFF2C7D4F, 0xFFB07A00, 0xFFB83227};
+        } else {
+            BG = 0xFF111214;
+            TILE = 0xFF1C1F26;
+            TILE_WET = 0xFF1A2A40;
+            TXT = 0xFFE8EAED;
+            TXT2 = 0xFFBDC1C6;
+            TXT3 = 0xFF9AA0A6;
+            BLUE = 0xFF8AB4F8;
+            RED = 0xFFF28B82;
+            GREEN = 0xFF81C995;
+            SUN_YELLOW = 0xFFFDD663;
+            SUN_ORANGE = 0xFFF29B5A;
+            GOLD = 0xFFE6C687;
+            WARN = 0xFFFDD663;
+            VIOLET = 0xFFC58AF9;
+            MOON_DARK = 0xFF3A3F4A;
+            MOON_LIT = 0xFFF1EBD0;
+            TEMP_COLORS = new int[]{0xFF8AB4F8, 0xFF78D9EC, 0xFF81C995, 0xFFFDD663, 0xFFF28B82};
+        }
+    }
 
     /** Rohwerte der Station: sind alle „unavailable“, sendet die Station nicht mehr. */
     private static final String[] STATION_RAW = {TEMP, WIND, GUST, DIR, HUM};
@@ -158,6 +194,8 @@ public class MainActivity extends Activity implements SensorEventListener {
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         density = getResources().getDisplayMetrics().density;
+        themeLight = Config.lightTheme(this);
+        applyTheme(themeLight);
         reporter = new HaReporter(this);
         loadCache();
         // Bluetooth-Proxy für HA/Bermuda (pausiert sich selbst, wenn das WLAN leidet)
@@ -174,6 +212,12 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (Config.token(this).isEmpty()) {
             startActivity(new Intent(this, SettingsActivity.class));
             return;
+        }
+        if (Config.lightTheme(this) != themeLight) {
+            // Design in den Einstellungen gewechselt → Oberfläche mit neuen Farben neu aufbauen
+            themeLight = !themeLight;
+            applyTheme(themeLight);
+            setContentView(buildUi());
         }
         running = true;
         Sensor light = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
@@ -444,11 +488,11 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private static int tempColor(double t) {
         if (Double.isNaN(t)) return TXT;
-        if (t < 0) return 0xFF8AB4F8;
-        if (t < 10) return 0xFF78D9EC;
-        if (t < 20) return 0xFF81C995;
-        if (t < 28) return 0xFFFDD663;
-        return 0xFFF28B82;
+        if (t < 0) return TEMP_COLORS[0];
+        if (t < 10) return TEMP_COLORS[1];
+        if (t < 20) return TEMP_COLORS[2];
+        if (t < 28) return TEMP_COLORS[3];
+        return TEMP_COLORS[4];
     }
 
     private String localTime(String utcIso) {
@@ -560,7 +604,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (!grey && !Double.isNaN(uv) && uv >= 3) {
             long u = Math.round(uv);
             String stufe = u >= 11 ? "extrem" : u >= 8 ? "sehr hoch" : u >= 6 ? "hoch" : "mittel";
-            int farbe = u >= 11 ? 0xFFC58AF9 : u >= 8 ? RED : u >= 6 ? SUN_ORANGE : SUN_YELLOW;
+            int farbe = u >= 11 ? VIOLET : u >= 8 ? RED : u >= 6 ? SUN_ORANGE : SUN_YELLOW;
             uvText.setText("UV-Index " + u + " · " + stufe);
             uvText.setTextColor(farbe);
             uvText.setVisibility(View.VISIBLE);
@@ -589,10 +633,10 @@ public class MainActivity extends Activity implements SensorEventListener {
             status.setText("Keine Verbindung seit " + clockOrDate(lastOk)
                     + (grey && dataTs > 0 ? "\n" + since : ""));
         } else if (stationSilent) {
-            status.setTextColor(0xFFFDD663);
+            status.setTextColor(WARN);
             status.setText(dataTs > 0 ? "Wetterstation sendet nicht\n" + since : "Wetterstation sendet nicht");
         } else if (!Double.isNaN(batt) && batt < 20) {
-            status.setTextColor(0xFFFDD663);
+            status.setTextColor(WARN);
             status.setText("Wetterstation: Batterie " + f0(batt) + " %");
         } else {
             status.setTextColor(TXT3);
@@ -711,7 +755,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         date.setFormat12Hour("EEEE, d. MMMM");
         date.setTextSize(18);
         date.setTextColor(TXT2);
-        gedenk = text(15, 0xFFE6C687);
+        gedenk = text(15, GOLD);
         gedenk.setEllipsize(android.text.TextUtils.TruncateAt.END);
         gedenk.setPadding(0, dp(6), 0, 0);
         status = text(14, TXT3);
@@ -733,6 +777,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         moonRow.setOrientation(LinearLayout.HORIZONTAL);
         moonRow.setGravity(Gravity.CENTER_VERTICAL);
         moon = new MoonView(this);
+        moon.setColors(MOON_DARK, MOON_LIT);
         moonRow.addView(moon, new LinearLayout.LayoutParams(dp(52), dp(40)));
         moonText = text(18, TXT2);
         moonText.setPadding(dp(12), 0, 0, 0);

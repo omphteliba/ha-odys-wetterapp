@@ -22,6 +22,12 @@ public class MoonView extends View {
         lit.setColor(0xFFF1EBD0);
     }
 
+    public void setColors(int shadow, int light) {
+        dark.setColor(shadow);
+        lit.setColor(light);
+        invalidate();
+    }
+
     public void setPhase(double p) {
         if (p == phase) return;
         phase = p;

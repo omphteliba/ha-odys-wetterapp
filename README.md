@@ -61,6 +61,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   daher kaum etwas bei – auf Tablets mit getrennten Funkchips sollte er gut laufen.
 - Sensor- und Bluetooth-Test in den Einstellungen: zeigen, welche der vom Tablet
   gemeldeten Sensoren wirklich Werte liefern bzw. wie gut Bluetooth empfängt
+- Zwei Designs: dunkel (Standard) und hell in Creme mit dunkelbrauner Schrift – umschalten in
+  den Einstellungen
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
