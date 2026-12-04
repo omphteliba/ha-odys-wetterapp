@@ -72,6 +72,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
+- Von 1 bis 7 Uhr ist das Display ganz aus (Hintergrundbeleuchtung aus); um 7 Uhr weckt die
+  App es selbst wieder. Nachts zeigt die Ein-Taste die Anzeige kurz an
 - Keine Wettervorhersage – nur die Messwerte der eigenen Station
 
 ## Voraussetzungen
@@ -139,11 +141,12 @@ Das Token kommt auf eine von zwei Arten in die App:
    In Git Bash ggf. `MSYS_NO_PATHCONV=1` voranstellen, damit der Pfad nicht umgeschrieben wird.
 
 Danach die Home-Taste drücken und „Wetter“ als Standard-Startbildschirm wählen.
-Damit das Tablet dauerhaft an bleibt, hilft unter anderem:
+Die App hält das Display selbst wach (außer nachts von 1 bis 7 Uhr). Damit es nachts
+ausgehen kann, darf das System es nicht dauerhaft anlassen:
 
 ```bash
-adb shell settings put global stay_on_while_plugged_in 7
-adb shell settings put system screen_off_timeout 2147483647
+adb shell settings put global stay_on_while_plugged_in 0
+adb shell settings put system screen_off_timeout 60000
 ```
 
 ## Sicherheit

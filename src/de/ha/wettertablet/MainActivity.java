@@ -269,6 +269,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         ui.post(poll);
         ui.removeCallbacks(shifter);
         ui.postDelayed(shifter, SHIFT_MS);
+        ui.removeCallbacks(nightTick);
+        ui.post(nightTick);
     }
 
     @Override
@@ -277,6 +279,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         running = false;
         ui.removeCallbacks(poll);
         ui.removeCallbacks(shifter);
+        ui.removeCallbacks(nightTick);
         if (sensors != null) sensors.unregisterListener(this);
     }
 
@@ -690,9 +693,55 @@ public class MainActivity extends Activity implements SensorEventListener {
             status.setText("Wetterstation Garagendach");
         }
 
-        // nachts dunkler
+        updateBrightness();
+    }
+
+    // ---------------------------------------------------------------- Nachtabschaltung
+
+    /**
+     * Display aus von 1 bis 7 Uhr: die App hält den Bildschirm dann nicht mehr wach, das System
+     * schaltet ihn nach der Zeitsperre (1 min) ab; um 7 Uhr weckt {@link WakeReceiver} ihn wieder.
+     * Bis zum Abschalten ist die Anzeige schwarz; Tippen (oder die Ein-Taste) zeigt sie für 1 min.
+     */
+    private static final int OFF_FROM = 1, OFF_UNTIL = 7;
+    private static final long WAKE_MS = 60_000L;
+    private View blackout;
+    private long wakeUntil = 0;
+    private boolean screenReleased = false;
+
+    private boolean nightOff() {
+        int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        return h >= OFF_FROM && h < OFF_UNTIL && System.currentTimeMillis() > wakeUntil;
+    }
+
+    private final Runnable nightTick = new Runnable() {
+        @Override
+        public void run() {
+            updateBrightness();
+            ui.postDelayed(this, 20_000);
+        }
+    };
+
+    /** Helligkeit: nachts (Sonne unter) stark gedimmt, 1–7 Uhr schwarz mit Hintergrundlicht aus. */
+    private void updateBrightness() {
+        boolean off = nightOff();
+        if (blackout != null) blackout.setVisibility(off ? View.VISIBLE : View.GONE);
+        if (off != screenReleased) {
+            screenReleased = off;
+            // TURN_SCREEN_ON würde das Display hinter der Sperre sofort wieder einschalten
+            // (Endlosschleife mit Sperr-/Entsperr-Klicks) – nachts weg, morgens wieder dazu.
+            // SHOW_WHEN_LOCKED bleibt, damit die App beim Wecken vor der Sperre erscheint.
+            int wakeFlags = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+            if (off) {
+                getWindow().clearFlags(wakeFlags);
+                WakeReceiver.schedule(this, OFF_UNTIL);
+            } else {
+                getWindow().addFlags(wakeFlags);
+            }
+        }
         WindowManager.LayoutParams lp = getWindow().getAttributes();
-        float want = "below_horizon".equals(state(SUN)) ? 0.08f : 0.8f;
+        float want = off ? 0f : "below_horizon".equals(state(SUN)) ? 0.08f : 0.8f;
         if (lp.screenBrightness != want) {
             lp.screenBrightness = want;
             getWindow().setAttributes(lp);
@@ -937,6 +986,19 @@ public class MainActivity extends Activity implements SensorEventListener {
         row2.addView(valueTile(label("LUFTFEUCHTE"), humVal, humSub), weight(1f, true));
 
         root.setOnSystemUiVisibilityChangeListener(v -> ui.postDelayed(this::hideSystemUi, 2000));
-        return root;
+
+        // Schwarze Fläche für die Nachtabschaltung; Tippen weckt die Anzeige für eine Minute
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(root);
+        blackout = new View(this);
+        blackout.setBackgroundColor(0xFF000000);
+        blackout.setVisibility(View.GONE);
+        blackout.setOnClickListener(v -> {
+            wakeUntil = System.currentTimeMillis() + WAKE_MS;
+            updateBrightness();
+        });
+        frame.addView(blackout, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        return frame;
     }
 }

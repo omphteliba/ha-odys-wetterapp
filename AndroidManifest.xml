@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="de.ha.wettertablet"
-    android:versionCode="17"
-    android:versionName="2.6">
+    android:versionCode="18"
+    android:versionName="2.7">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -61,6 +61,9 @@
             android:screenOrientation="landscape"
             android:theme="@android:style/Theme.Material"
             android:exported="false" />
+
+        <!-- Weckt das Display am Ende der Nachtabschaltung -->
+        <receiver android:name=".WakeReceiver" android:exported="false" />
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
