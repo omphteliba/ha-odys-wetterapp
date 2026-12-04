@@ -177,6 +177,31 @@ public class MainActivity extends Activity implements SensorEventListener {
     private volatile long lastHist = 0;
     private TextView moonText;
 
+    /**
+     * Schutz vor Nachbildern (LCD-Image-Retention): die ganze Anzeige wandert alle paar Minuten
+     * unmerklich um wenige Pixel, damit Kachelränder und Ziffern nie wochenlang auf denselben
+     * Pixeln stehen.
+     */
+    private static final long SHIFT_MS = 3 * 60_000L;
+    private static final int[][] SHIFT_STEPS = {
+            {0, 0}, {2, 1}, {3, -1}, {1, -3}, {-2, -2}, {-3, 0}, {-2, 2}, {1, 3}, {3, 2}};
+    private int shiftIndex = 0;
+    private View rootView;
+    private final Runnable shifter = new Runnable() {
+        @Override
+        public void run() {
+            shiftIndex = (shiftIndex + 1) % SHIFT_STEPS.length;
+            applyShift();
+            ui.postDelayed(this, SHIFT_MS);
+        }
+    };
+
+    private void applyShift() {
+        if (rootView == null) return;
+        rootView.setTranslationX(dp(SHIFT_STEPS[shiftIndex][0]));
+        rootView.setTranslationY(dp(SHIFT_STEPS[shiftIndex][1]));
+    }
+
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
@@ -242,6 +267,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (light != null) sensors.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL);
         ui.removeCallbacks(poll);
         ui.post(poll);
+        ui.removeCallbacks(shifter);
+        ui.postDelayed(shifter, SHIFT_MS);
     }
 
     @Override
@@ -249,6 +276,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         super.onPause();
         running = false;
         ui.removeCallbacks(poll);
+        ui.removeCallbacks(shifter);
         if (sensors != null) sensors.unregisterListener(this);
     }
 
@@ -755,6 +783,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setBackgroundColor(BG);
+        // Fensterhintergrund in Designfarbe: beim Verschieben entsteht kein dunkler Spalt am Rand
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
+        rootView = root;
+        root.post(this::applyShift);
         root.setPadding(dp(4), dp(4), dp(4), dp(4));
 
         // ---- linke Spalte (schmal, Nebeninfos): Uhr, Datum, Gedenktag, Sonne, Status

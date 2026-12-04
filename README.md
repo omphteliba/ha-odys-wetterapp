@@ -67,6 +67,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   Symbole mindestens 3:1 (WCAG 2.1 AA) – prüfbar mit `python tools/kontrast.py`. Informationen
   hängen nie nur an der Farbe (Pfeil + Text beim Luftdruck, „nass“ beim Regen, Stufe beim UV-Index);
   kleinste Schrift 16 sp; Symbole haben Beschreibungen für Vorlese-Software
+- Schutz vor Nachbildern: Die ganze Anzeige wandert alle 3 Minuten unmerklich um bis zu
+  3 Pixel (Pixel-Shift), damit nichts wochenlang auf denselben Pixeln steht
 - Fest im Querformat, Vollbild ohne System-Leisten
 - Läuft als **Startbildschirm** (HOME) und startet nach dem Booten automatisch
 - Nachts (`sun.sun` = `below_horizon`) wird das Display stark gedimmt
