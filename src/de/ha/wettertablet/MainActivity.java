@@ -68,10 +68,12 @@ public class MainActivity extends Activity implements SensorEventListener {
     static final String BATT = P + "batterie";
     static final String UV = P + "uv_index";
     static final String SUN = "sun.sun";
+    /** Nachricht aus HA (Skript „Nachricht an Wetter-Tablet“); leer = keine. */
+    static final String MSG = "input_text.wetter_tablet_nachricht";
 
     private static final String[] ENTITIES = {
             TEMP, DEW, CHILL, WIND, GUST, DIR, DIR_TXT, BFT, HUM, ABS_HUM,
-            RAIN_DAY, RAIN_MONTH, WET, PRESS, PRESS_TREND, BATT, UV, SUN
+            RAIN_DAY, RAIN_MONTH, WET, PRESS, PRESS_TREND, BATT, UV, SUN, MSG
     };
     /** Tageswerte (Höchst/Tiefst, stärkste Böe) so oft aus dem HA-Verlauf holen. */
     private static final long HIST_MS = 10 * 60_000L;
@@ -228,6 +230,13 @@ public class MainActivity extends Activity implements SensorEventListener {
         themeLight = wantLight();
         applyTheme(themeLight);
         setContentView(buildUi());
+        initTts();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) tts.shutdown();
+        super.onDestroy();
     }
 
     /** Soll gerade das helle Design gelten? Automatik: hell, solange die Sonne über dem Horizont ist. */
@@ -315,6 +324,127 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     // ---------------------------------------------------------------- Daten
 
+    // ---------------------------------------------------------------- Nachrichten
+
+    private volatile String msgText = "", msgStamp = "";
+    /** Bereits vorgelesene bzw. quittierte Nachricht (über last_changed erkannt). */
+    private String spokenStamp = "", dismissedStamp = "";
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsReady = false;
+    private View msgOverlay;
+    private TextView msgBody;
+
+    private void initTts() {
+        tts = new android.speech.tts.TextToSpeech(getApplicationContext(), status -> {
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                int r = tts.setLanguage(Locale.GERMANY);
+                ttsReady = r != android.speech.tts.TextToSpeech.LANG_MISSING_DATA
+                        && r != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED;
+                tts.setSpeechRate(0.9f);
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void speak(String text) {
+        if (tts != null && ttsReady) tts.speak("Nachricht. " + text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null);
+    }
+
+    /** Karte zeigen/verstecken; neue Nachricht einmal vorlesen (nicht während der Nachtabschaltung). */
+    private void updateMessage() {
+        boolean show = !msgText.isEmpty() && !msgStamp.equals(dismissedStamp);
+        msgOverlay.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        if (!msgText.equals(msgBody.getText().toString())) msgBody.setText(msgText);
+        if (!msgStamp.equals(spokenStamp) && !nightOff() && ttsReady) {
+            spokenStamp = msgStamp;
+            speak(msgText);
+        }
+    }
+
+    /** „Gelesen“: Karte weg und Nachricht in HA leeren. */
+    private void dismissMessage() {
+        dismissedStamp = msgStamp;
+        if (tts != null) tts.stop();
+        msgOverlay.setVisibility(View.GONE);
+        io.execute(() -> {
+            try {
+                httpPost("/api/services/input_text/set_value",
+                        "{\"entity_id\":\"" + MSG + "\",\"value\":\"\"}");
+            } catch (Exception e) {
+                android.util.Log.w("Wetter", "Nachricht nicht gelöscht: " + e.getMessage());
+            }
+        });
+    }
+
+    private void httpPost(String path, String json) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(Config.url(this) + path).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(15000);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Authorization", "Bearer " + Config.token(this));
+        c.setRequestProperty("Content-Type", "application/json");
+        byte[] b = json.getBytes("UTF-8");
+        c.setFixedLengthStreamingMode(b.length);
+        try {
+            java.io.OutputStream o = c.getOutputStream();
+            o.write(b);
+            o.close();
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private View buildMessageCard() {
+        FrameLayout shade = new FrameLayout(this);
+        shade.setBackgroundColor((BG & 0x00FFFFFF) | 0xD8000000);
+        shade.setClickable(true);   // Wetteranzeige darunter nicht antippbar
+        shade.setVisibility(View.GONE);
+
+        LinearLayout card = tile();
+        card.setPadding(dp(28), dp(22), dp(28), dp(22));
+        card.addView(label("NACHRICHT"));
+        msgBody = text(34, TXT);
+        msgBody.setSingleLine(false);
+        msgBody.setLineSpacing(dp(4), 1f);
+        msgBody.setPadding(0, dp(14), 0, dp(20));
+        card.addView(msgBody);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.END);
+        TextView again = msgButton("Nochmal vorlesen", TILE, TXT);
+        again.setOnClickListener(v -> speak(msgText));
+        TextView ok = msgButton("Gelesen  ✓", BLUE, TILE);
+        ok.setOnClickListener(v -> dismissMessage());
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        gap.setMargins(0, 0, dp(16), 0);
+        buttons.addView(again, gap);
+        buttons.addView(ok);
+        card.addView(buttons);
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(720), FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER);
+        shade.addView(card, lp);
+        return shade;
+    }
+
+    private TextView msgButton(String text, int bg, int fg) {
+        TextView b = text(22, fg);
+        b.setText(text);
+        b.setPadding(dp(24), dp(14), dp(24), dp(14));
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(bg);
+        d.setCornerRadius(dp(10));
+        d.setStroke(dp(2), TXT3);
+        b.setBackground(d);
+        return b;
+    }
+
     private String httpGet(String path) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(Config.url(this) + path).openConnection();
         c.setConnectTimeout(8000);
@@ -346,6 +476,12 @@ public class MainActivity extends Activity implements SensorEventListener {
         for (String id : ENTITIES) {
             try {
                 JSONObject o = new JSONObject(httpGet("/api/states/" + id));
+                if (MSG.equals(id)) {
+                    String t = o.optString("state", "");
+                    msgText = valid(t) ? t : "";
+                    msgStamp = o.optString("last_changed", "");
+                    continue;
+                }
                 if (valid(o.optString("state", ""))) fresh.put(id, o);
             } catch (Exception e) {
                 // einzelne fehlende Entität ist kein Verbindungsfehler
@@ -694,6 +830,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
 
         updateBrightness();
+        updateMessage();
     }
 
     // ---------------------------------------------------------------- Nachtabschaltung
@@ -990,6 +1127,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         // Schwarze Fläche für die Nachtabschaltung; Tippen weckt die Anzeige für eine Minute
         FrameLayout frame = new FrameLayout(this);
         frame.addView(root);
+        msgOverlay = buildMessageCard();
+        frame.addView(msgOverlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         blackout = new View(this);
         blackout.setBackgroundColor(0xFF000000);
         blackout.setVisibility(View.GONE);

@@ -40,6 +40,11 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   geändert hat. Werte älter als 6 Stunden werden nicht mehr gezeigt. Die letzten Werte
   werden gespeichert und überstehen einen Neustart des Tablets.
 - Aktualisierung alle 30 s, bei Fehlern schneller Neuversuch
+- **Nachrichten aus Home Assistant:** Text in `input_text.wetter_tablet_nachricht` (z. B. per
+  Skript „Nachricht an Wetter-Tablet“) erscheint als große Karte über der Anzeige und wird einmal
+  vorgelesen (Android-Sprachausgabe, nicht von 1 bis 7 Uhr). Knöpfe „Nochmal vorlesen“ und
+  „Gelesen“ – „Gelesen“ leert den Helfer in HA. Helfer anlegen: Einstellungen → Geräte & Dienste →
+  Helfer → Text, max. 255 Zeichen
 - Meldet das Tablet selbst an Home Assistant – über die `mobile_app`-Schnittstelle wie die
   offizielle Companion-App. In HA erscheint ein Gerät „Wetter-Tablet“ mit Akkustand,
   Ladezustand, Raumhelligkeit (Lichtsensor), WLAN-Signal und „Letzte Meldung“
