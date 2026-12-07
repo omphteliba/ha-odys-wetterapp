@@ -15,7 +15,7 @@ public class ShutdownReceiver extends BroadcastReceiver {
         final Context app = c.getApplicationContext();
         new Thread(() -> {
             try {
-                new HaReporter(app).reportShutdown();
+                new HaReporter(app).reportOff();
             } finally {
                 pr.finish();
             }

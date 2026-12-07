@@ -49,8 +49,8 @@ die HA-REST-API und zeichnet sie mit nativen Android-Views.
   offizielle Companion-App. In HA erscheint ein Gerät „Wetter-Tablet“ mit Akkustand,
   Ladezustand, Raumhelligkeit (Lichtsensor), WLAN-Signal, „Letzte Meldung“
   (einmal pro Minute; bleibt sie aus, ist das Tablet offline) und „Eingeschaltet“
-  (geht beim Ausschalten des Tablets auf „aus“ – so lässt sich ein absichtliches
-  Ausschalten in Warnungen ausnehmen). Darüber lassen sich in HA
+  (geht bei Standby per Ein-Taste oder beim Ausschalten auf „aus“ – so lässt sich ein
+  absichtliches Ausschalten in Warnungen ausnehmen; nicht während der Nachtabschaltung). Darüber lassen sich in HA
   Warnungen bauen, z. B. „Netzteil abgezogen“ oder „Tablet seit 10 min still“.
 - **Bluetooth-Proxy** für Home Assistant (z. B. für
   [Bermuda](https://github.com/agittins/bermuda)): Die App gibt sich als ESPHome-Gerät mit

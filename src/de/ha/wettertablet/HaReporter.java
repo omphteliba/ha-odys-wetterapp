@@ -32,7 +32,7 @@ import java.util.TimeZone;
  */
 final class HaReporter {
     private static final String TAG = "HaReporter";
-    private static final String APP_VERSION = "2.9";
+    private static final String APP_VERSION = "3.0";
 
     private final Context ctx;
     private boolean sensorsRegistered = false;
@@ -68,8 +68,8 @@ final class HaReporter {
         }
     }
 
-    /** Beim Herunterfahren: nur „Eingeschaltet = aus“ senden, kurz und ohne Registrierung. */
-    void reportShutdown() {
+    /** Beim Herunterfahren oder Standby: nur „Eingeschaltet = aus“ senden, kurz und ohne Registrierung. */
+    void reportOff() {
         try {
             String hook = prefs().getString("webhook_id", "");
             if (hook.isEmpty()) return;

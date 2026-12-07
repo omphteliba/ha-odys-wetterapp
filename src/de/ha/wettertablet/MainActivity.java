@@ -219,8 +219,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_FULLSCREEN
                 | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+                | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+        // kein FLAG_TURN_SCREEN_ON: es weckt das Display hinter der Sperre sofort wieder auf
+        // (Standby per Ein-Taste unmöglich, nachts Sperr-/Entsperr-Klicks). Morgens weckt WakeReceiver.
         density = getResources().getDisplayMetrics().density;
         reporter = new HaReporter(this);
         loadCache();
@@ -231,11 +232,42 @@ public class MainActivity extends Activity implements SensorEventListener {
         applyTheme(themeLight);
         setContentView(buildUi());
         initTts();
+        registerReceiver(screenOff, new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF));
     }
+
+    /**
+     * Standby per Ein-Taste: HA „Eingeschaltet = aus“ melden, sonst kommt nach 15 min
+     * „meldet sich nicht“. Nicht in der Nachtabschaltung – dort schaltet die App selbst ab,
+     * und HA soll morgens merken, wenn das Tablet nicht aufwacht.
+     */
+    private final android.content.BroadcastReceiver screenOff = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context c, Intent i) {
+            int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            if (h >= OFF_FROM && h < OFF_UNTIL) return;
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            final android.os.PowerManager.WakeLock wl =
+                    pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "wetter:standby");
+            wl.acquire(20_000);
+            io.execute(() -> {
+                try {
+                    // verspätetes Signal nach dem Wiedereinschalten ignorieren
+                    if (!pm.isInteractive()) reporter.reportOff();
+                } finally {
+                    if (wl.isHeld()) wl.release();
+                }
+            });
+        }
+    };
 
     @Override
     protected void onDestroy() {
         if (tts != null) tts.shutdown();
+        try {
+            unregisterReceiver(screenOff);
+        } catch (IllegalArgumentException ignored) {
+            // war nicht registriert
+        }
         super.onDestroy();
     }
 
@@ -272,6 +304,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         // Design evtl. in den Einstellungen gewechselt
         switchThemeIfNeeded();
         running = true;
+        lastReport = 0;   // nach Standby sofort „eingeschaltet“ melden
         Sensor light = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
         if (light != null) sensors.registerListener(this, light, SensorManager.SENSOR_DELAY_NORMAL);
         ui.removeCallbacks(poll);
@@ -865,11 +898,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (blackout != null) blackout.setVisibility(off ? View.VISIBLE : View.GONE);
         if (off != screenReleased) {
             screenReleased = off;
-            // TURN_SCREEN_ON würde das Display hinter der Sperre sofort wieder einschalten
-            // (Endlosschleife mit Sperr-/Entsperr-Klicks) – nachts weg, morgens wieder dazu.
-            // SHOW_WHEN_LOCKED bleibt, damit die App beim Wecken vor der Sperre erscheint.
-            int wakeFlags = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                    | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+            // Nachts darf das Display ausgehen; SHOW_WHEN_LOCKED bleibt, damit die App beim
+            // Wecken vor der Sperre erscheint.
+            int wakeFlags = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
             if (off) {
                 getWindow().clearFlags(wakeFlags);
                 WakeReceiver.schedule(this, OFF_UNTIL);
