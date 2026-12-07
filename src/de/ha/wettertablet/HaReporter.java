@@ -32,7 +32,7 @@ import java.util.TimeZone;
  */
 final class HaReporter {
     private static final String TAG = "HaReporter";
-    private static final String APP_VERSION = "2.8";
+    private static final String APP_VERSION = "2.9";
 
     private final Context ctx;
     private boolean sensorsRegistered = false;
@@ -68,6 +68,23 @@ final class HaReporter {
         }
     }
 
+    /** Beim Herunterfahren: nur „Eingeschaltet = aus“ senden, kurz und ohne Registrierung. */
+    void reportShutdown() {
+        try {
+            String hook = prefs().getString("webhook_id", "");
+            if (hook.isEmpty()) return;
+            JSONArray a = new JSONArray();
+            a.put(item("binary_sensor", "powered_on", false, "mdi:power-off"));
+            JSONObject b = new JSONObject();
+            b.put("type", "update_sensor_states");
+            b.put("data", a);
+            post("/api/webhook/" + hook, b.toString(), false);
+            Log.i(TAG, "Ausschalten gemeldet");
+        } catch (Exception e) {
+            Log.w(TAG, "Ausschalten nicht gemeldet: " + e.getMessage());
+        }
+    }
+
     private String register() throws Exception {
         JSONObject b = new JSONObject();
         b.put("device_id", Settings.Secure.getString(ctx.getContentResolver(), Settings.Secure.ANDROID_ID));
@@ -93,6 +110,7 @@ final class HaReporter {
         sensor(hook, "binary_sensor", "battery_charging", "Lädt", "battery_charging", null, null, null, "mdi:battery-charging");
         sensor(hook, "sensor", "light", "Helligkeit", "illuminance", "lx", "measurement", null, "mdi:brightness-5");
         sensor(hook, "sensor", "wifi_signal", "WLAN-Signal", "signal_strength", "dBm", "measurement", "diagnostic", "mdi:wifi");
+        sensor(hook, "binary_sensor", "powered_on", "Eingeschaltet", "power", null, null, "diagnostic", "mdi:power");
         sensor(hook, "sensor", "last_report", "Letzte Meldung", "timestamp", null, null, "diagnostic", "mdi:clock-check-outline");
     }
 
@@ -142,6 +160,7 @@ final class HaReporter {
         a.put(item("binary_sensor", "battery_charging", charging, charging ? "mdi:battery-charging" : "mdi:power-plug-off"));
         a.put(item("sensor", "light", Float.isNaN(lux) ? JSONObject.NULL : (Object) Math.round(lux), "mdi:brightness-5"));
         a.put(item("sensor", "wifi_signal", rssi == null ? JSONObject.NULL : (Object) rssi, "mdi:wifi"));
+        a.put(item("binary_sensor", "powered_on", true, "mdi:power"));
         a.put(item("sensor", "last_report", iso.format(new Date()), "mdi:clock-check-outline"));
         JSONObject b = new JSONObject();
         b.put("type", "update_sensor_states");

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="de.ha.wettertablet"
-    android:versionCode="19"
-    android:versionName="2.8">
+    android:versionCode="20"
+    android:versionName="2.9">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -64,6 +64,14 @@
 
         <!-- Weckt das Display am Ende der Nachtabschaltung -->
         <receiver android:name=".WakeReceiver" android:exported="false" />
+
+        <!-- Meldet HA das Ausschalten (keine Warnung bei Absicht) -->
+        <receiver android:name=".ShutdownReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_SHUTDOWN" />
+                <action android:name="android.intent.action.QUICKBOOT_POWEROFF" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
