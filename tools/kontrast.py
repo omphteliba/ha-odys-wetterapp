@@ -28,6 +28,11 @@ def cr(a, b):
     return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
 
 
+def blend(a, b, f):
+    ch = [round(((a >> s) & 255) * (1 - f) + ((b >> s) & 255) * f) for s in (16, 8, 0)]
+    return (ch[0] << 16) | (ch[1] << 8) | ch[2]
+
+
 # (Beschreibung, Vordergrund, Hintergrund, Anforderung)
 def checks(p):
     T, W = p['TILE'], p['TILE_WET']
@@ -53,6 +58,15 @@ def checks(p):
         ('Mond hell vs. Schatten (Grafik)', p['MOON_LIT'], p['MOON_DARK'], 3),
         ('Regen nass: Text 16sp BLUE auf TILE_WET', p['BLUE'], W, 4.5),
         ('Regen nass: Wert TXT auf TILE_WET', p['TXT'], W, 3),
+    ]
+    # Luftdruck-Kachel: Schrift über der blassen Verlaufsfläche (CHART_FILL in MainActivity)
+    F = blend(T, p['TXT'], 0.07)
+    c += [
+        ('Druckkachel: Wert TXT auf Kurvenfläche', p['TXT'], F, 3),
+        ('Druckkachel: Text 19sp TXT2 auf Kurvenfläche', p['TXT2'], F, 4.5),
+        ('Druckkachel: Pfeil/Text TXT3 auf Kurvenfläche', p['TXT3'], F, 4.5),
+        ('Druckkachel: GREEN auf Kurvenfläche', p['GREEN'], F, 4.5),
+        ('Druckkachel: RED auf Kurvenfläche', p['RED'], F, 4.5),
     ]
     for i, t in enumerate(p['TEMP']):
         c.append((f'Temperaturfarbe {["<0","<10","<20","<28",">=28"][i]} (60sp)', t, T, 3))

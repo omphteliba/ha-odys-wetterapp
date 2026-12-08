@@ -166,6 +166,10 @@ public class MainActivity extends Activity implements SensorEventListener {
     private LinearLayout rainTile;
     private TextView rainLabel, rainVal, rainSub;
     private TextView pressVal, pressArrow, pressSub;
+    private PressureChart pressChart;
+    /** Luftdruck-Verlauf der letzten 24 h: {long[] Zeiten, float[] Werte}. */
+    private volatile Object[] pressHist = {new long[0], new float[0]};
+    private volatile long lastPressHist = 0;
     private TextView sunRise, sunSet;
     private TextView status;
     /** Gedenk-/Aktions-/Namenstag unter dem Datum. */
@@ -551,6 +555,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
             String today = new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(now));
             if (!today.equals(histDay) || now - lastHist > HIST_MS) fetchDayStats(today, now);
+            if (now - lastPressHist > HIST_MS) fetchPressHistory(now);
         }
         if (Config.btProxy(this)) BtProxy.get(this).reportNetwork(ok);
         final boolean fOk = ok;
@@ -558,6 +563,59 @@ public class MainActivity extends Activity implements SensorEventListener {
             render();
             if (running) ui.postDelayed(poll, fOk ? POLL_MS : RETRY_MS);
         });
+    }
+
+    /** Luftdruck der letzten 24 h für die Kurve in der Kachel. */
+    private void fetchPressHistory(long now) {
+        try {
+            SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String start = iso.format(new Date(now - PressureChart.WINDOW_MS)) + "%2B00:00";
+            org.json.JSONArray all = new org.json.JSONArray(httpGet("/api/history/period/" + start
+                    + "?filter_entity_id=" + PRESS + "&minimal_response&no_attributes"));
+            org.json.JSONArray l = all.length() > 0 ? all.getJSONArray(0) : new org.json.JSONArray();
+            long[] t = new long[l.length()];
+            float[] v = new float[l.length()];
+            int n = 0;
+            for (int j = 0; j < l.length(); j++) {
+                JSONObject o = l.getJSONObject(j);
+                try {
+                    v[n] = Float.parseFloat(o.optString("state"));
+                    String ts = o.optString("last_changed");
+                    t[n] = Math.max(iso.parse(ts.substring(0, 19)).getTime(), now - PressureChart.WINDOW_MS);
+                    n++;
+                } catch (Exception e) {
+                    // unavailable/unknown überspringen
+                }
+            }
+            // auf 15-min-Mittel glätten (der Sensor springt in 0,1-hPa-Stufen)
+            final long BUCKET = 15 * 60_000L;
+            long[] bt = new long[n];
+            float[] bv = new float[n];
+            int m = 0, cnt = 0;
+            long cur = -1;
+            float sum = 0;
+            for (int j = 0; j < n; j++) {
+                long k = t[j] / BUCKET;
+                if (k != cur && cnt > 0) {
+                    bt[m] = cur * BUCKET + BUCKET / 2;
+                    bv[m++] = sum / cnt;
+                    sum = 0;
+                    cnt = 0;
+                }
+                cur = k;
+                sum += v[j];
+                cnt++;
+            }
+            if (cnt > 0) {
+                bt[m] = Math.min(cur * BUCKET + BUCKET / 2, now);
+                bv[m++] = sum / cnt;
+            }
+            pressHist = new Object[]{java.util.Arrays.copyOf(bt, m), java.util.Arrays.copyOf(bv, m)};
+            lastPressHist = now;
+        } catch (Exception e) {
+            // Kurve ist Beiwerk: alte behalten, beim nächsten Abruf erneut versuchen
+        }
     }
 
     /** Höchst-/Tiefsttemperatur und stärkste Böe seit Mitternacht aus /api/history. */
@@ -778,6 +836,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         rainSub.setText((wet ? "nass · " : "") + "Monat " + f1(num(RAIN_MONTH)) + " mm");
         rainSub.setTextColor(wet ? BLUE : sc);
 
+        Object[] ph = pressHist;
+        pressChart.setData((long[]) ph[0], (float[]) ph[1]);
         double p = num(PRESS), pt = num(PRESS_TREND);
         pressVal.setText(big(f0(p), "hPa", vc));
         // Klartext statt Zahlen: was die Änderung der letzten 3 Stunden fürs Wetter bedeutet
@@ -920,6 +980,16 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private int dp(float v) {
         return Math.round(v * density);
+    }
+
+    static final float CHART_FILL = 0.07f, CHART_LINE = 0.45f;
+
+    /** Mischfarbe: {@code f} = Anteil von {@code b}. */
+    static int blend(int a, int b, float f) {
+        int r = Math.round(((a >> 16) & 255) * (1 - f) + ((b >> 16) & 255) * f);
+        int g = Math.round(((a >> 8) & 255) * (1 - f) + ((b >> 8) & 255) * f);
+        int bl = Math.round((a & 255) * (1 - f) + (b & 255) * f);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
     private void setTileColor(View v, int color) {
@@ -1077,6 +1147,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         right.addView(row1, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.25f));
 
         LinearLayout press = tile();
+        // Verlaufskurve der letzten 24 h blass im Hintergrund (Schrift bleibt ≥ 4,5:1)
+        pressChart = new PressureChart(dp(14), dp(2.5f));
+        pressChart.setColors(TILE, blend(TILE, TXT, CHART_FILL), blend(TILE, TXT3, CHART_LINE));
+        press.setBackground(pressChart);
         press.addView(label("LUFTDRUCK"));
         press.addView(spacer());
         LinearLayout pressLine = new LinearLayout(this);
